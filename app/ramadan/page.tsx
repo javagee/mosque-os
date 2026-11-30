@@ -1,6 +1,8 @@
 import Link from 'next/link'
-import { getRamadanConfig, getAllRamadanNights } from '@/lib/ramadan-store'
+import { getRamadanConfig, getAllRamadanNights, getNightSlots } from '@/lib/ramadan-store'
 import type { RamadanNightData } from '@/types'
+
+type SlotSummary = { total: number; available: number; sponsored: number; amount: number }
 
 export const dynamic = 'force-dynamic'
 
@@ -14,7 +16,7 @@ function ordinal(n: number) {
   return n + (s[(v - 20) % 10] || s[v] || s[0])
 }
 
-function NightCard({ night }: { night: RamadanNightData }) {
+function NightCard({ night, slots }: { night: RamadanNightData; slots?: SlotSummary }) {
   const pct = Math.min(100, Math.round((night.raised / night.target) * 100))
   const topSponsor = night.sponsors.find(s => s.status === 'confirmed')
   const pendingCount = night.sponsors.filter(s => s.status === 'pending').length
@@ -64,7 +66,14 @@ function NightCard({ night }: { night: RamadanNightData }) {
         </div>
 
         <div className="mt-auto">
-          {topSponsor ? (
+          {slots ? (
+            <p className={`text-xs font-medium ${night.status === 'sponsored' ? 'text-white/70' : slots.available > 0 ? 'text-emerald-600' : 'text-gray-400'}`}>
+              {slots.available > 0
+                ? `${slots.available} slot${slots.available > 1 ? 's' : ''} · ${sgd(slots.amount)}`
+                : slots.sponsored === slots.total ? 'Full' : 'Held'
+              }
+            </p>
+          ) : topSponsor ? (
             <p className={`text-xs font-medium truncate ${night.status === 'sponsored' ? 'text-white/80' : 'text-gray-600'}`}>
               {topSponsor.anonymous ? 'Anonymous' : topSponsor.donor_name}
             </p>
@@ -85,14 +94,30 @@ function NightCard({ night }: { night: RamadanNightData }) {
 
 export default async function RamadanPage() {
   const year = new Date().getFullYear()
-  const [config, nights] = await Promise.all([
+  const [config, nights, ...allNightSlots] = await Promise.all([
     getRamadanConfig(year),
     getAllRamadanNights(year),
+    ...Array.from({ length: 30 }, (_, i) => getNightSlots(year, i + 1)),
   ])
+
+  const slotSummary: Record<number, SlotSummary> = {}
+  allNightSlots.forEach((nightSlots, i) => {
+    const slots = nightSlots as Awaited<ReturnType<typeof getNightSlots>>
+    if (slots.length) {
+      slotSummary[i + 1] = {
+        total: slots.length,
+        sponsored: slots.filter(s => s.status === 'SPONSORED').length,
+        available: slots.filter(s => s.status === 'AVAILABLE').length,
+        amount: slots[0]?.amount ?? 0,
+      }
+    }
+  })
 
   const mosqueName = process.env.NEXT_PUBLIC_MOSQUE_NAME ?? 'Our Mosque'
   const sponsoredCount = nights.filter(n => n.status === 'sponsored').length
   const totalRaised = nights.reduce((s, n) => s + n.raised, 0)
+  const totalSlots = Object.values(slotSummary).reduce((s, v) => s + v.total, 0)
+  const availableSlots = Object.values(slotSummary).reduce((s, v) => s + v.available, 0)
 
   return (
     <main className="min-h-screen bg-[#F0F4F3]">
@@ -120,11 +145,15 @@ export default async function RamadanPage() {
             <p className="text-2xl font-bold text-[#C9A84C]">{sgd(totalRaised)}</p>
             <p className="text-white/50 text-xs mt-0.5">Total raised</p>
           </div>
-          <div className="w-px h-10 bg-white/15" />
-          <div className="text-center">
-            <p className="text-2xl font-bold text-[#C9A84C]">{30 - sponsoredCount}</p>
-            <p className="text-white/50 text-xs mt-0.5">Nights open</p>
-          </div>
+          {totalSlots > 0 && (
+            <>
+              <div className="w-px h-10 bg-white/15" />
+              <div className="text-center">
+                <p className="text-2xl font-bold text-[#C9A84C]">{availableSlots}<span className="text-white/40 text-sm font-normal">/{totalSlots}</span></p>
+                <p className="text-white/50 text-xs mt-0.5">Slots open</p>
+              </div>
+            </>
+          )}
         </div>
       </div>
 
@@ -149,7 +178,7 @@ export default async function RamadanPage() {
             {/* 30-night grid */}
             <div className="grid grid-cols-3 sm:grid-cols-5 gap-2 md:gap-3">
               {nights.map(night => (
-                <NightCard key={night.night} night={night} />
+                <NightCard key={night.night} night={night} slots={slotSummary[night.night]} />
               ))}
             </div>
 

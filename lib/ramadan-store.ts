@@ -16,20 +16,24 @@ const memSlotIds = new Map<string, string[]>()          // key: "{year}:{night}"
 const memReceiptSeq = new Map<number, number>()         // key: year
 const memAudit = new Map<number, AuditEvent[]>()        // key: year
 
+// Prefix all keys with MOSQUE_ID when set, enabling multiple mosques from one deployment.
+// Empty string when unset keeps backward compatibility with existing production data.
+function mp() { return process.env.MOSQUE_ID ? `${process.env.MOSQUE_ID}:` : '' }
+
 function nightKey(year: number, night: number) {
-  return `ramadan:${year}:night:${night}:sponsors`
+  return `${mp()}ramadan:${year}:night:${night}:sponsors`
 }
 
 function slotKey(year: number, slotId: string) {
-  return `ramadan:${year}:slot:${slotId}`
+  return `${mp()}ramadan:${year}:slot:${slotId}`
 }
 
 function nightSlotIdsKey(year: number, night: number) {
-  return `ramadan:${year}:night:${night}:slot_ids`
+  return `${mp()}ramadan:${year}:night:${night}:slot_ids`
 }
 
 function configKey(year: number) {
-  return `ramadan:${year}:config`
+  return `${mp()}ramadan:${year}:config`
 }
 
 function defaultConfig(year: number): RamadanConfig {
@@ -289,7 +293,7 @@ export async function getNextReceiptNumber(year: number): Promise<string> {
   const r = await getRedis()
   let seq: number
   if (r) {
-    seq = await r.incr(`ramadan:${year}:receipt_seq`)
+    seq = await r.incr(`${mp()}ramadan:${year}:receipt_seq`)
   } else {
     const cur = memReceiptSeq.get(year) ?? 0
     seq = cur + 1
@@ -300,7 +304,7 @@ export async function getNextReceiptNumber(year: number): Promise<string> {
 
 // ── Audit event log ───────────────────────────────────────────────────────────
 
-function auditKey(year: number) { return `ramadan:${year}:audit` }
+function auditKey(year: number) { return `${mp()}ramadan:${year}:audit` }
 
 export async function appendAuditEvent(year: number, event: Omit<AuditEvent, 'id' | 'timestamp'>): Promise<void> {
   const full: AuditEvent = {

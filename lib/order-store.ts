@@ -11,16 +11,20 @@ async function getRedis() {
 // In-memory fallback for local dev (Supabase mode)
 const mem = new Map<string, Order>()
 
+// Empty when MOSQUE_ID unset — backward compatible with existing data
+function mp() { return process.env.MOSQUE_ID ? `${process.env.MOSQUE_ID}:` : '' }
+
 export async function saveOrder(order: Order): Promise<void> {
   const r = await getRedis()
   if (r) {
-    await r.set(`order:${order.reference}`, order)
-    await r.sadd('orders:all', order.reference)
+    const p = mp()
+    await r.set(`${p}order:${order.reference}`, order)
+    await r.sadd(`${p}orders:all`, order.reference)
     if (order.status === 'pending_verification') {
-      await r.sadd('orders:pending_verification', order.reference)
+      await r.sadd(`${p}orders:pending_verification`, order.reference)
     }
     if (order.status === 'verified' || order.status === 'cancelled') {
-      await r.srem('orders:pending_verification', order.reference)
+      await r.srem(`${p}orders:pending_verification`, order.reference)
     }
   } else {
     mem.set(order.reference, order)
@@ -30,7 +34,7 @@ export async function saveOrder(order: Order): Promise<void> {
 export async function getOrder(reference: string): Promise<Order | null> {
   const r = await getRedis()
   if (r) {
-    return await r.get<Order>(`order:${reference}`)
+    return await r.get<Order>(`${mp()}order:${reference}`)
   }
   return mem.get(reference) ?? null
 }
@@ -38,9 +42,10 @@ export async function getOrder(reference: string): Promise<Order | null> {
 export async function getPendingOrders(): Promise<Order[]> {
   const r = await getRedis()
   if (r) {
-    const refs = await r.smembers('orders:pending_verification')
+    const p = mp()
+    const refs = await r.smembers(`${p}orders:pending_verification`)
     if (!refs.length) return []
-    const orders = await Promise.all(refs.map(ref => r.get<Order>(`order:${ref}`)))
+    const orders = await Promise.all(refs.map(ref => r.get<Order>(`${p}order:${ref}`)))
     return orders
       .filter((o): o is Order => o !== null)
       .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
@@ -58,9 +63,10 @@ export async function getVerifiedOrders(): Promise<Order[]> {
 export async function getAllOrders(): Promise<Order[]> {
   const r = await getRedis()
   if (r) {
-    const refs = await r.smembers('orders:all')
+    const p = mp()
+    const refs = await r.smembers(`${p}orders:all`)
     if (!refs.length) return []
-    const orders = await Promise.all(refs.map(ref => r.get<Order>(`order:${ref}`)))
+    const orders = await Promise.all(refs.map(ref => r.get<Order>(`${p}order:${ref}`)))
     return orders
       .filter((o): o is Order => o !== null)
       .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
