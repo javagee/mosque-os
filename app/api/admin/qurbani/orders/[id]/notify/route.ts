@@ -80,9 +80,13 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   </p>
 
   <div style="text-align:center;margin:24px 0;">
-    <a href="${appUrl}/orders" style="display:inline-block;padding:12px 28px;background:#1A3D2B;color:white;text-decoration:none;border-radius:10px;font-size:14px;font-weight:bold;">
-      View Order Status →
+    <a href="${appUrl}/qurbani/track" style="display:inline-block;padding:12px 28px;background:#1A3D2B;color:white;text-decoration:none;border-radius:10px;font-size:14px;font-weight:bold;">
+      Track Your Qurbani →
     </a>
+    ${['distributed','certificate_issued','financially_settled','closed'].includes(order.status) ? `
+    <br/><a href="${appUrl}/qurbani/certificate/${order.order_reference}" style="display:inline-block;margin-top:8px;padding:8px 20px;background:#F0F4F3;color:#1A3D2B;text-decoration:none;border-radius:8px;font-size:13px;font-weight:bold;border:1px solid #1A3D2B30;">
+      View Certificate →
+    </a>` : ''}
   </div>
 
   <p style="color:#ccc;font-size:11px;text-align:center;margin:0;">

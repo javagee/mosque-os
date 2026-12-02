@@ -53,7 +53,7 @@ function LegacyNightCard({ night }: { night: RamadanNightData }) {
 }
 
 export default function RamadanBoard() {
-  const [data, setData] = useState<{ config: RamadanConfig; nights: RamadanNightData[]; slotSummary: SlotSummary } | null>(null)
+  const [data, setData] = useState<{ config: RamadanConfig; nights: RamadanNightData[]; slotSummary: SlotSummary; recentSlotSponsors?: Array<{ name: string; night: number }> } | null>(null)
 
   useEffect(() => {
     async function poll() {
@@ -69,7 +69,7 @@ export default function RamadanBoard() {
 
   if (!data?.config?.active) return null
 
-  const { config, nights, slotSummary = {} } = data
+  const { config, nights, slotSummary = {}, recentSlotSponsors = [] } = data
   const hasSlots = Object.keys(slotSummary).length > 0
   const sponsoredCount = nights.filter(n => n.status === 'sponsored').length
 
@@ -149,6 +149,22 @@ export default function RamadanBoard() {
           <div className="flex justify-between text-[10px] text-white/30 mt-1">
             <span>{sponsoredSlots} sponsored</span>
             <span>{totalSlots - sponsoredSlots} remaining</span>
+          </div>
+        </div>
+      )}
+
+      {/* Named slot donors — scrolling ticker */}
+      {hasSlots && recentSlotSponsors.length > 0 && (
+        <div className="mt-3 bg-white/5 rounded-xl px-4 py-2.5 overflow-hidden">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="text-[#C9A84C] text-xs font-semibold flex-shrink-0">Recent sponsors:</span>
+            {recentSlotSponsors.map((s, i) => (
+              <span key={i} className="text-xs text-white/70 whitespace-nowrap">
+                <span className="text-white/90 font-medium">{s.name}</span>
+                <span className="text-white/35"> · Night {s.night}</span>
+                {i < recentSlotSponsors.length - 1 && <span className="text-white/20 ml-2">·</span>}
+              </span>
+            ))}
           </div>
         </div>
       )}

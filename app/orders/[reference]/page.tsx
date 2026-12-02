@@ -40,7 +40,9 @@ export default async function OrderStatusPage({
           <p className="text-xs font-semibold text-[#C9A84C] mb-1">ORDER STATUS</p>
           <h1 className="text-2xl font-bold text-[#1A3D2B]">{order.campaign_name}</h1>
           <p className="text-sm text-gray-500 mt-1">
-            {order.merchant_name} · {order.quantity} coupon{order.quantity > 1 ? 's' : ''} · {sgd(order.total)}
+            {order.campaign_id === 'ramadan-slot'
+              ? `${order.merchant_name} · Ramadan Sponsorship`
+              : `${order.merchant_name} · ${order.quantity} coupon${order.quantity > 1 ? 's' : ''} · ${sgd(order.total)}`}
           </p>
         </div>
 
@@ -106,7 +108,9 @@ export default async function OrderStatusPage({
             <p className="text-sm font-semibold text-amber-800 mb-1">Your payment is being verified</p>
             <p className="text-xs text-amber-600 leading-relaxed">
               The mosque team will check the PayNow transfer and verify within a few hours.
-              Your e-coupon will be automatically emailed to <strong>{order.buyer_email}</strong> once verified.
+              {order.campaign_id === 'ramadan-slot'
+                ? <> Your sponsorship confirmation and receipt will be emailed to <strong>{order.buyer_email}</strong> once verified.</>
+                : <> Your e-coupon will be automatically emailed to <strong>{order.buyer_email}</strong> once verified.</>}
             </p>
             <StatusRefresh />
           </div>
@@ -114,11 +118,19 @@ export default async function OrderStatusPage({
 
         {order.status === 'verified' && (
           <div className="bg-[#E8F0EC] border border-[#1A3D2B]/20 rounded-2xl p-4 mb-4">
-            <p className="text-sm font-semibold text-[#1A3D2B] mb-1">Payment verified — e-coupon sent!</p>
-            <p className="text-xs text-[#1A3D2B]/70 leading-relaxed">
-              Your e-coupon has been emailed to <strong>{order.buyer_email}</strong>.
-              Check your inbox (and spam folder) for the voucher with your QR code.
+            <p className="text-sm font-semibold text-[#1A3D2B] mb-1">
+              {order.campaign_id === 'ramadan-slot' ? 'Payment verified — sponsorship confirmed!' : 'Payment verified — e-coupon sent!'}
             </p>
+            <p className="text-xs text-[#1A3D2B]/70 leading-relaxed">
+              {order.campaign_id === 'ramadan-slot'
+                ? <> Your Ramadan sponsorship has been confirmed and receipt emailed to <strong>{order.buyer_email}</strong>.</>
+                : <> Your e-coupon has been emailed to <strong>{order.buyer_email}</strong>. Check your inbox (and spam folder) for the voucher with your QR code.</>}
+            </p>
+            {order.campaign_id === 'ramadan-slot' && (
+              <a href={`/ramadan/status/${order.reference}`} className="inline-block mt-3 text-xs font-semibold text-[#1A3D2B] hover:underline">
+                View sponsorship details →
+              </a>
+            )}
           </div>
         )}
 

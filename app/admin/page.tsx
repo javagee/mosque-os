@@ -6,6 +6,7 @@ import AdminSidebarLayout from '@/components/admin/AdminSidebarLayout'
 import AdminResendCoupon from '@/components/admin/AdminResendCoupon'
 import { getPendingOrders } from '@/lib/order-store'
 import { getPendingDonations } from '@/lib/donation-store'
+import { getRamadanConfig, getAllRamadanNights } from '@/lib/ramadan-store'
 
 export const dynamic = 'force-dynamic'
 
@@ -22,7 +23,12 @@ export default async function AdminPage() {
     getPendingOrders(),
     getPendingDonations(),
   ])
-  const couponCounts = await db.getCouponCountsByCampaign(campaigns.map((c) => c.id))
+  const year = new Date().getFullYear()
+  const [couponCounts, ramadanConfig, ramadanNights] = await Promise.all([
+    db.getCouponCountsByCampaign(campaigns.map((c) => c.id)),
+    getRamadanConfig(year).catch(() => null),
+    getAllRamadanNights(year).catch(() => []),
+  ])
 
   const totalRaisedCents = donors.reduce((sum, d) => sum + d.amount, 0)
   const totalCouponsSold = campaigns.reduce((s, c) => s + (couponCounts[c.id]?.total ?? 0), 0)
@@ -42,6 +48,9 @@ export default async function AdminPage() {
 
   const totalRaised = totalRaisedCents / 100
   const couponRevenue = couponRevenueCents / 100
+  const ramadanActive = ramadanConfig?.active ?? false
+  const ramadanNightsSponsored = ramadanNights.filter(n => n.status === 'sponsored').length
+  const ramadanRaised = ramadanNights.reduce((s, n) => s + n.raised, 0)
 
   return (
     <AdminSidebarLayout mosqueName={mosqueName}>
@@ -131,6 +140,22 @@ export default async function AdminPage() {
             </div>
           ))}
         </div>
+
+        {/* Ramadan summary strip */}
+        {ramadanActive && (
+          <div className="bg-[#1A3D2B]/5 border border-[#1A3D2B]/10 rounded-2xl px-5 py-3.5 flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <svg className="w-5 h-5 text-[#C9A84C] flex-shrink-0" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M12 3a9 9 0 100 18A9 9 0 0012 3zm0 2a7 7 0 010 14 7 7 0 010-14zm3.5 1.5a5.5 5.5 0 00-5.5 5.5 5.5 5.5 0 005.5 5.5 5.5 5.5 0 001-.09A5.5 5.5 0 0112 20.5 5.5 5.5 0 016.5 15 5.5 5.5 0 0112 9.5a5.5 5.5 0 011-.09 5.5 5.5 0 002.5.09z"/>
+              </svg>
+              <div>
+                <p className="text-sm font-bold text-[#1A3D2B]">Ramadan Sadaqah Board{ramadanConfig?.hijri_month ? ` · ${ramadanConfig.hijri_month}` : ''}</p>
+                <p className="text-xs text-gray-500">{ramadanNightsSponsored}/30 nights sponsored · {sgd(ramadanRaised)} raised</p>
+              </div>
+            </div>
+            <a href="/admin/ramadan" className="text-xs font-semibold text-[#1A3D2B] hover:underline whitespace-nowrap">Manage →</a>
+          </div>
+        )}
 
         {/* Revenue row */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">

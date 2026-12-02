@@ -26,5 +26,17 @@ export async function GET() {
     }
   })
 
-  return NextResponse.json({ config, nights, slotSummary })
+  // Recent named slot sponsors for TV donor wall
+  const recentSlotSponsors = allNightSlots
+    .flatMap((nightSlots, i) => {
+      const slots = nightSlots as Awaited<ReturnType<typeof getNightSlots>>
+      return slots
+        .filter(s => s.status === 'SPONSORED' && !s.donor_anonymous && s.donor_name)
+        .map(s => ({ name: s.donor_name!, night: i + 1, t: s.sponsored_at ?? '' }))
+    })
+    .sort((a, b) => b.t.localeCompare(a.t))
+    .slice(0, 10)
+    .map(({ name, night }) => ({ name, night }))
+
+  return NextResponse.json({ config, nights, slotSummary, recentSlotSponsors })
 }

@@ -84,6 +84,18 @@ export default function QurbaniTrackPage() {
 
           {order && (
             <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 space-y-5">
+              {stepIdx >= 3 && (
+                <a
+                  href={`/qurbani/certificate/${order.order_reference}`}
+                  className="flex items-center justify-between w-full px-4 py-3 bg-[#1A3D2B] text-white rounded-xl hover:bg-[#143020] transition-colors"
+                >
+                  <div>
+                    <p className="text-sm font-bold">Certificate of Qurbani</p>
+                    <p className="text-xs text-white/60">Print or save as PDF</p>
+                  </div>
+                  <span className="text-lg">→</span>
+                </a>
+              )}
               <div>
                 <p className="text-xs text-gray-400 font-semibold mb-0.5">Order</p>
                 <p className="font-mono text-sm font-bold text-[#1A3D2B]">{order.order_reference}</p>
