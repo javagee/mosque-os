@@ -45,6 +45,8 @@ export default function RamadanAdminConfig({
   const [expenseAmount, setExpenseAmount] = useState('')
   const [auditEvents, setAuditEvents] = useState<AuditEvent[]>([])
   const [auditLoaded, setAuditLoaded] = useState(false)
+  const [overrideNight, setOverrideNight] = useState('27')
+  const [overrideAmountStr, setOverrideAmountStr] = useState('')
 
   async function loadAudit() {
     if (auditLoaded) return
@@ -77,6 +79,22 @@ export default function RamadanAdminConfig({
         [night]: (c.night_expenses?.[night] ?? []).filter((_, i) => i !== idx),
       },
     }))
+  }
+
+  function handleSetOverride(e: React.FormEvent) {
+    e.preventDefault()
+    const night = parseInt(overrideNight)
+    const amount = Math.round(parseFloat(overrideAmountStr) * 100)
+    if (!night || !amount) return
+    setConfig(c => ({ ...c, night_targets: { ...c.night_targets, [night]: amount } }))
+    setOverrideAmountStr('')
+  }
+
+  function handleRemoveOverride(night: number) {
+    setConfig(c => {
+      const { [night]: _, ...rest } = c.night_targets ?? {}
+      return { ...c, night_targets: rest as Record<number, number> }
+    })
   }
 
   async function handleSave() {
@@ -205,6 +223,52 @@ export default function RamadanAdminConfig({
           </button>
           {saved && <span className="text-sm text-emerald-600 font-semibold">Saved!</span>}
         </div>
+      </div>
+
+      {/* Night target overrides */}
+      <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
+        <h2 className="font-bold text-[#1A3D2B] mb-1">Night Target Overrides</h2>
+        <p className="text-xs text-gray-400 mb-4">Override the default nightly target for specific nights (e.g. Night 27, Laylatul Qadr). Saved with board settings.</p>
+
+        {Object.keys(config.night_targets ?? {}).length > 0 && (
+          <div className="space-y-1 mb-3">
+            {Object.entries(config.night_targets ?? {})
+              .sort(([a], [b]) => parseInt(a) - parseInt(b))
+              .map(([night, amount]) => (
+                <div key={night} className="flex items-center justify-between bg-gray-50 rounded-lg px-3 py-1.5">
+                  <span className="text-sm text-gray-700">Night {night}</span>
+                  <div className="flex items-center gap-3">
+                    <span className="text-sm font-semibold text-gray-700">{sgd(amount)}</span>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveOverride(parseInt(night))}
+                      className="text-xs text-red-400 hover:text-red-600"
+                    >Remove</button>
+                  </div>
+                </div>
+              ))}
+          </div>
+        )}
+
+        <form onSubmit={handleSetOverride} className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div>
+            <label className="block text-xs font-semibold text-gray-500 mb-1">Night (1–30)</label>
+            <input type="number" min="1" max="30" value={overrideNight} onChange={e => setOverrideNight(e.target.value)}
+              className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A3D2B]/20" />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-gray-500 mb-1">Target (S$)</label>
+            <input type="number" min="1" placeholder={String(config.default_target / 100)} value={overrideAmountStr} onChange={e => setOverrideAmountStr(e.target.value)}
+              className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A3D2B]/20" required />
+          </div>
+          <div className="col-span-2 sm:col-span-2 flex items-end gap-3">
+            <button type="submit"
+              className="px-4 py-2 bg-gray-800 text-white text-sm font-semibold rounded-xl hover:bg-gray-700 transition-colors">
+              Set override
+            </button>
+            <span className="text-xs text-gray-400">Click &quot;Save settings&quot; above to persist.</span>
+          </div>
+        </form>
       </div>
 
       {/* Pending confirmations */}
