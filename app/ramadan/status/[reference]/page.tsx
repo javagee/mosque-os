@@ -87,6 +87,21 @@ export default async function RamadanStatusPage({ params }: { params: Promise<{ 
                   <span className="font-mono font-semibold text-[#1A3D2B]">{slot.receipt_ref}</span>
                 </div>
               )}
+              {slot.receipt_ref && order.status === 'verified' && (
+                <div className="pt-2">
+                  <a
+                    href={`/api/ramadan/receipt/${reference}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center justify-center gap-2 w-full py-2.5 bg-[#1A3D2B] text-white text-sm font-semibold rounded-xl hover:bg-[#2D6A4F] transition-colors"
+                  >
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3M3 17v3a1 1 0 001 1h16a1 1 0 001-1v-3" />
+                    </svg>
+                    Download Receipt (PDF)
+                  </a>
+                </div>
+              )}
               {slot.sponsored_at && (
                 <div className="flex justify-between">
                   <span className="text-gray-500">Verified</span>

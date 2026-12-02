@@ -116,6 +116,8 @@ export default function HomePage() {
           <div className="flex gap-6 text-sm text-green-400/40">
             <Link href="/donate" className="hover:text-green-300 transition-colors">Donate</Link>
             <Link href="/campaigns" className="hover:text-green-300 transition-colors">Campaigns</Link>
+            <Link href="/ramadan" className="hover:text-green-300 transition-colors">Ramadan</Link>
+            <Link href="/qurbani" className="hover:text-green-300 transition-colors">Qurbani</Link>
             <Link href="/display" className="hover:text-green-300 transition-colors">Prayer Times</Link>
             <Link href="/admin/login" className="hover:text-green-300 transition-colors">Admin</Link>
           </div>

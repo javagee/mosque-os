@@ -36,6 +36,12 @@ export default async function QurbaniCertificatePage({ params }: { params: Promi
           style={{ background: '#1A3D2B', color: 'white', padding: '8px 20px', borderRadius: 8, fontFamily: 'sans-serif', fontSize: 14, fontWeight: 600, cursor: 'pointer', border: 'none' }}>
           Print / Save PDF
         </button>
+        {eligible && (
+          <a href={`/api/qurbani/certificate/${order.order_reference}`} target="_blank" rel="noopener noreferrer"
+            style={{ background: '#C9A84C', color: '#1A3D2B', padding: '8px 20px', borderRadius: 8, fontFamily: 'sans-serif', fontSize: 14, fontWeight: 600, textDecoration: 'none', display: 'inline-block' }}>
+            Download PDF
+          </a>
+        )}
         <a href="/qurbani/track"
           style={{ background: '#f0f0f0', color: '#333', padding: '8px 20px', borderRadius: 8, fontFamily: 'sans-serif', fontSize: 14, fontWeight: 600, textDecoration: 'none', display: 'inline-block' }}>
           ← Back
