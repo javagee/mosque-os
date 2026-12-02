@@ -62,11 +62,13 @@ export async function POST(
   // If this is a Ramadan cash slot order, mark slot SPONSORED and email donor
   if (order.campaign_id === 'ramadan-slot') {
     let slot: Awaited<ReturnType<typeof import('@/lib/ramadan-store').findSlotByOrderRef>> = null
+    let receiptRef = ''
     try {
-      const { findSlotByOrderRef, verifySlot: verifyRamadanSlot } = await import('@/lib/ramadan-store')
+      const { findSlotByOrderRef, verifySlot: verifyRamadanSlot, getNextReceiptNumber } = await import('@/lib/ramadan-store')
       const year = new Date().getFullYear()
       slot = await findSlotByOrderRef(year, order.reference)
-      if (slot) await verifyRamadanSlot(year, slot.id)
+      receiptRef = await getNextReceiptNumber(year)
+      if (slot) await verifyRamadanSlot(year, slot.id, receiptRef)
     } catch (e) {
       console.error('Failed to mark Ramadan slot as sponsored:', e)
     }
@@ -90,9 +92,6 @@ export async function POST(
     const mosqueName = process.env.NEXT_PUBLIC_MOSQUE_NAME ?? 'Our Mosque'
     if (BREVO_API_KEY && !BREVO_API_KEY.includes('REPLACE_ME') && BREVO_API_KEY.length > 10) {
       const sender = { name: mosqueName, email: process.env.BREVO_FROM_EMAIL ?? 'noreply@mosque.sg' }
-      const { getNextReceiptNumber } = await import('@/lib/ramadan-store')
-      const receiptRef = await getNextReceiptNumber(new Date().getFullYear())
-
       // Generate PDF receipt
       let pdfAttachment: { name: string; content: string; type: string } | undefined
       try {

@@ -22,6 +22,7 @@ export default function SlotGrid({ slots, night }: { slots: RamadanSlot[]; night
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [countdown, setCountdown] = useState(0)
+  const [orderRef, setOrderRef] = useState('')
 
   // Countdown timer while holding
   const startCountdown = (expiresAt: number) => {
@@ -78,7 +79,10 @@ export default function SlotGrid({ slots, night }: { slots: RamadanSlot[]; night
         return
       }
       const data = await res.json()
-      router.push(`/pay/${data.order_reference}`)
+      setOrderRef(data.order_reference)
+      setStep('paying')
+      // Brief paying step shows status link, then auto-navigate
+      setTimeout(() => router.push(`/pay/${data.order_reference}`), 2500)
     } catch {
       setError('Something went wrong. Please try again.')
     } finally {
@@ -90,6 +94,27 @@ export default function SlotGrid({ slots, night }: { slots: RamadanSlot[]; night
   const sponsored = slots.filter(s => s.status === 'SPONSORED').length
 
   if (!slots.length) return null
+
+  if (step === 'paying' && orderRef) {
+    return (
+      <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 text-center">
+        <div className="w-10 h-10 rounded-full bg-emerald-100 flex items-center justify-center mx-auto mb-3">
+          <svg className="w-5 h-5 text-emerald-600 animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/>
+          </svg>
+        </div>
+        <p className="font-semibold text-[#1A3D2B] mb-1">Redirecting to PayNow…</p>
+        <p className="text-xs text-gray-400 mb-4">Save this link to track your sponsorship:</p>
+        <a
+          href={`/ramadan/status/${orderRef}`}
+          className="text-xs font-mono text-[#1A3D2B] underline break-all"
+          onClick={e => e.stopPropagation()}
+        >
+          /ramadan/status/{orderRef}
+        </a>
+      </div>
+    )
+  }
 
   if (step === 'form' && selected) {
     const mins = Math.floor(countdown / 60)

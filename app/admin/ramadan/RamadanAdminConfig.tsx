@@ -445,8 +445,15 @@ export default function RamadanAdminConfig({
 
       {/* Nights overview table */}
       <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
-        <div className="px-5 py-4 border-b border-gray-100">
+        <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
           <h2 className="font-bold text-[#1A3D2B] text-sm">All 30 Nights</h2>
+          <a
+            href="/api/admin/ramadan/export"
+            download
+            className="text-xs font-semibold text-[#1A3D2B] hover:underline"
+          >
+            Export CSV ↓
+          </a>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">

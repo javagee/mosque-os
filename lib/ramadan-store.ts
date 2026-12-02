@@ -271,20 +271,37 @@ export async function findSlotByOrderRef(year: number, orderReference: string): 
   return null
 }
 
-export async function verifySlot(year: number, slotId: string): Promise<RamadanSlot | null> {
+export async function verifySlot(year: number, slotId: string, receiptRef?: string): Promise<RamadanSlot | null> {
   const r = await getRedis()
   if (r) {
     const slot = await r.get<RamadanSlot>(slotKey(year, slotId))
     if (!slot || slot.status !== 'CLAIMED_PENDING') return null
-    const updated: RamadanSlot = { ...slot, status: 'SPONSORED', sponsored_at: new Date().toISOString() }
+    const updated: RamadanSlot = { ...slot, status: 'SPONSORED', sponsored_at: new Date().toISOString(), receipt_ref: receiptRef }
     await r.set(slotKey(year, slotId), updated)
     return updated
   }
   const slot = memSlots.get(`${year}:${slotId}`)
   if (!slot || slot.status !== 'CLAIMED_PENDING') return null
-  const updated: RamadanSlot = { ...slot, status: 'SPONSORED', sponsored_at: new Date().toISOString() }
+  const updated: RamadanSlot = { ...slot, status: 'SPONSORED', sponsored_at: new Date().toISOString(), receipt_ref: receiptRef }
   memSlots.set(`${year}:${slotId}`, updated)
   return updated
+}
+
+export async function expireHeldSlots(year: number): Promise<number> {
+  const nowSec = Math.floor(Date.now() / 1000)
+  let released = 0
+  const r = await getRedis()
+  for (let night = 1; night <= 30; night++) {
+    const slots = await getNightSlots(year, night)
+    for (const slot of slots) {
+      if (slot.status !== 'HELD' || !slot.hold_expires_at || slot.hold_expires_at >= nowSec) continue
+      const updated: RamadanSlot = { ...slot, status: 'AVAILABLE', hold_token: undefined, hold_expires_at: undefined }
+      if (r) await r.set(slotKey(year, slot.id), updated)
+      else memSlots.set(`${year}:${slot.id}`, updated)
+      released++
+    }
+  }
+  return released
 }
 
 // ── Receipt sequence number ───────────────────────────────────────────────────

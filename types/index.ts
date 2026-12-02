@@ -174,6 +174,7 @@ export interface RamadanSlot {
   donor_email?: string
   donor_anonymous?: boolean
   order_reference?: string
+  receipt_ref?: string          // set when SPONSORED, e.g. RCP-2026-0001
   created_at: string
   sponsored_at?: string
 }
