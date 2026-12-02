@@ -1,11 +1,14 @@
-import { getAdminNotificationEmail } from '@/lib/settings-store'
+import { getAdminNotificationEmail, getEnableZakat } from '@/lib/settings-store'
 import AdminSidebarLayout from '@/components/admin/AdminSidebarLayout'
 import AdminSettingsForm from './AdminSettingsForm'
 
 export const dynamic = 'force-dynamic'
 
 export default async function AdminSettingsPage() {
-  const notificationEmail = await getAdminNotificationEmail()
+  const [notificationEmail, enableZakat] = await Promise.all([
+    getAdminNotificationEmail(),
+    getEnableZakat(),
+  ])
   const mosqueName = process.env.NEXT_PUBLIC_MOSQUE_NAME ?? 'Our Mosque'
 
   return (
@@ -26,7 +29,7 @@ export default async function AdminSettingsPage() {
             </p>
           </div>
           <div className="px-6 py-6">
-            <AdminSettingsForm initialEmail={notificationEmail ?? ''} />
+            <AdminSettingsForm initialEmail={notificationEmail ?? ''} initialEnableZakat={enableZakat} />
           </div>
         </div>
 

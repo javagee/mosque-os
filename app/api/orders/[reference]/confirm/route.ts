@@ -96,14 +96,17 @@ export async function POST(
 
   <p style="color:#333;font-size:15px;">Assalamu Alaikum ${order.buyer_name},</p>
   <p style="color:#555;font-size:14px;line-height:1.6;">
-    Thank you for purchasing <strong>${order.quantity} × ${order.campaign_name}</strong> (${formatCurrency(order.unit_price, order.currency)} each).
-    Your PayNow payment of <strong>${formatCurrency(order.total, order.currency)}</strong> has been received and is being verified by the mosque team.
+    ${order.campaign_id === 'ramadan-slot'
+      ? `Thank you for sponsoring <strong>${order.campaign_name}</strong>. Your PayNow payment of <strong>${formatCurrency(order.total, order.currency)}</strong> has been received and is being verified by the mosque team.`
+      : `Thank you for purchasing <strong>${order.quantity} × ${order.campaign_name}</strong> (${formatCurrency(order.unit_price, order.currency)} each). Your PayNow payment of <strong>${formatCurrency(order.total, order.currency)}</strong> has been received and is being verified by the mosque team.`}
   </p>
 
   <div style="margin:20px 0;padding:16px;background:#FFF8EC;border-radius:12px;border-left:3px solid #C9A84C;">
     <p style="margin:0;font-size:14px;color:#666;line-height:1.8;">
       Order reference: <strong style="color:#1A3D2B;">${order.reference}</strong><br/>
-      Once verified (usually within a few hours), your e-coupon will be sent to this email automatically.<br/>
+      ${order.campaign_id === 'ramadan-slot'
+        ? 'Once verified (usually within a few hours), your sponsorship confirmation and receipt will be emailed to you automatically.'
+        : 'Once verified (usually within a few hours), your e-coupon will be sent to this email automatically.'}<br/>
       Questions? Reply to this email.
     </p>
   </div>

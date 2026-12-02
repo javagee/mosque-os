@@ -3,9 +3,13 @@ import Nav from '@/components/layout/Nav'
 import PrayerTimes from '@/components/prayer/PrayerTimes'
 import ChatWidget from '@/components/chatbot/ChatWidget'
 import DonationForm from '@/components/donation/DonationForm'
+import { getEnableZakat } from '@/lib/settings-store'
 
-export default function HomePage() {
+export const dynamic = 'force-dynamic'
+
+export default async function HomePage() {
   const mosqueName = process.env.NEXT_PUBLIC_MOSQUE_NAME ?? 'Our Mosque'
+  const enableZakat = await getEnableZakat()
 
   return (
     <div className="min-h-screen bg-[#F7F6F2]">
@@ -85,7 +89,7 @@ export default function HomePage() {
               </div>
             </div>
 
-            <DonationForm />
+            <DonationForm enableZakat={enableZakat} />
           </div>
         </div>
       </section>

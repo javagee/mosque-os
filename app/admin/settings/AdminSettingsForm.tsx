@@ -2,8 +2,9 @@
 
 import { useState } from 'react'
 
-export default function AdminSettingsForm({ initialEmail }: { initialEmail: string }) {
+export default function AdminSettingsForm({ initialEmail, initialEnableZakat }: { initialEmail: string; initialEnableZakat: boolean }) {
   const [email, setEmail] = useState(initialEmail)
+  const [enableZakat, setEnableZakat] = useState(initialEnableZakat)
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -18,7 +19,7 @@ export default function AdminSettingsForm({ initialEmail }: { initialEmail: stri
       const res = await fetch('/api/admin/settings', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ notificationEmail: email }),
+        body: JSON.stringify({ notificationEmail: email, enableZakat }),
       })
       const data = await res.json()
       if (!res.ok) {
@@ -52,6 +53,20 @@ export default function AdminSettingsForm({ initialEmail }: { initialEmail: stri
           <code className="font-mono bg-gray-100 px-1 py-0.5 rounded text-xs">ADMIN_NOTIFICATION_EMAIL</code>{' '}
           environment variable.
         </p>
+      </div>
+
+      <div className="flex items-center justify-between py-3 border-t border-gray-100">
+        <div>
+          <p className="text-sm font-600 text-gray-700">Enable Zakat collection</p>
+          <p className="text-xs text-gray-400 mt-0.5">Show Zakat as a donation category on the homepage.</p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setEnableZakat(v => !v)}
+          className={`w-11 h-6 rounded-full transition-colors flex-shrink-0 ${enableZakat ? 'bg-[#1A3D2B]' : 'bg-gray-300'}`}
+        >
+          <div className={`w-5 h-5 bg-white rounded-full m-0.5 transition-transform shadow-sm ${enableZakat ? 'translate-x-5' : 'translate-x-0'}`} />
+        </button>
       </div>
 
       {error && (

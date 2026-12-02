@@ -119,7 +119,7 @@ export async function POST(
       }
 
       try {
-        await fetch('https://api.brevo.com/v3/smtp/email', {
+        const emailRes = await fetch('https://api.brevo.com/v3/smtp/email', {
           method: 'POST',
           headers: { 'api-key': BREVO_API_KEY, 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -156,6 +156,12 @@ export async function POST(
 </div>`,
           }),
         })
+        if (!emailRes.ok) {
+          const errBody = await emailRes.text()
+          console.error(`Ramadan slot confirmation email FAILED for ${order.reference} → ${order.buyer_email} | HTTP ${emailRes.status} | ${errBody}`)
+        } else {
+          console.log(`Ramadan slot confirmation email sent for ${order.reference} → ${order.buyer_email}`)
+        }
       } catch (e) {
         console.error('Ramadan slot confirmation email failed:', e)
       }

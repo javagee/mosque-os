@@ -10,6 +10,33 @@ function sgd(cents: number) {
 
 type Step = 'grid' | 'form' | 'paying'
 
+function SlotButton({ slot, loading, onSelect }: { slot: RamadanSlot; loading: boolean; onSelect: (s: RamadanSlot) => void }) {
+  const isAvail = slot.status === 'AVAILABLE'
+  const isHeld = slot.status === 'HELD'
+  const isFull = slot.status === 'SPONSORED'
+  const isExpired = isAvail && !!slot.booking_cutoff_at && new Date() >= new Date(slot.booking_cutoff_at)
+  return (
+    <button
+      disabled={!isAvail || isExpired || loading}
+      onClick={() => onSelect(slot)}
+      title={
+        isFull && slot.donor_name && !slot.donor_anonymous ? slot.donor_name :
+        isExpired ? 'Booking period closed' :
+        isHeld ? 'Reserved — releases within 15 min' : undefined
+      }
+      className={`aspect-square rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-all border
+        ${isFull ? 'bg-[#1A3D2B] border-[#1A3D2B] text-white' : ''}
+        ${isHeld ? 'bg-amber-100 border-amber-300 text-amber-700' : ''}
+        ${isExpired ? 'bg-gray-50 border-gray-100 text-gray-300 cursor-not-allowed' : ''}
+        ${isAvail && !isExpired ? 'bg-white border-gray-200 text-[#1A3D2B] hover:border-[#1A3D2B] hover:bg-emerald-50 cursor-pointer' : ''}
+      `}
+    >
+      <span className="text-[9px]">{sgd(slot.amount)}</span>
+      <span>{isFull ? '✓' : isHeld ? '⏱' : isExpired ? '✕' : '+'}</span>
+    </button>
+  )
+}
+
 export default function SlotGrid({ slots, night }: { slots: RamadanSlot[]; night: number }) {
   const router = useRouter()
   const [step, setStep] = useState<Step>('grid')
@@ -220,31 +247,34 @@ export default function SlotGrid({ slots, night }: { slots: RamadanSlot[]; night
 
       {error && <p className="text-sm text-red-600 bg-red-50 px-3 py-2 rounded-lg mb-3">{error}</p>}
 
-      <div className="grid grid-cols-5 gap-1.5">
-        {visibleSlots.map(slot => {
-          const isAvail = slot.status === 'AVAILABLE'
-          const isHeld = slot.status === 'HELD'
-          const isFull = slot.status === 'SPONSORED'
-          return (
-            <button
-              key={slot.id}
-              disabled={!isAvail || loading}
-              onClick={() => handleSelectSlot(slot)}
-              title={isFull && slot.donor_name && !slot.donor_anonymous ? slot.donor_name : undefined}
-              className={`aspect-square rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-all border
-                ${isFull ? 'bg-[#1A3D2B] border-[#1A3D2B] text-white' : ''}
-                ${isHeld ? 'bg-amber-100 border-amber-300 text-amber-700' : ''}
-                ${isAvail ? 'bg-white border-gray-200 text-[#1A3D2B] hover:border-[#1A3D2B] hover:bg-emerald-50 cursor-pointer' : ''}
-              `}
-            >
-              <span className="text-[9px]">{sgd(slot.amount)}</span>
-              <span>{isFull ? '✓' : isHeld ? '⏱' : '+'}</span>
-            </button>
-          )
-        })}
-      </div>
+      {activeMeal === 'ALL' && mealTypes.length > 1
+        ? mealTypes.map(meal => {
+            const groupSlots = visibleSlots.filter(s => s.meal_type === meal)
+            if (!groupSlots.length) return null
+            return (
+              <div key={meal} className="mb-3">
+                <p className="text-xs font-semibold text-gray-500 mb-1.5">{meal.charAt(0) + meal.slice(1).toLowerCase()}</p>
+                <div className="grid grid-cols-5 gap-1.5">
+                  {groupSlots.map(slot => <SlotButton key={slot.id} slot={slot} loading={loading} onSelect={handleSelectSlot} />)}
+                </div>
+              </div>
+            )
+          })
+        : (
+          <div className="grid grid-cols-5 gap-1.5">
+            {visibleSlots.map(slot => <SlotButton key={slot.id} slot={slot} loading={loading} onSelect={handleSelectSlot} />)}
+          </div>
+        )
+      }
 
-      <p className="text-xs text-gray-400 mt-3">Select an available slot to sponsor. Each slot is held for 15 minutes while you complete payment.</p>
+      {/* Legend */}
+      <div className="flex flex-wrap gap-x-4 gap-y-1 mt-3">
+        <span className="text-[10px] text-gray-400 flex items-center gap-1"><span className="inline-block w-3 h-3 rounded bg-white border border-gray-200" />Available</span>
+        <span className="text-[10px] text-gray-400 flex items-center gap-1"><span className="inline-block w-3 h-3 rounded bg-amber-100 border border-amber-300" />Reserved (15 min)</span>
+        <span className="text-[10px] text-gray-400 flex items-center gap-1"><span className="inline-block w-3 h-3 rounded bg-[#1A3D2B]" />Sponsored</span>
+        <span className="text-[10px] text-gray-400 flex items-center gap-1"><span className="inline-block w-3 h-3 rounded bg-gray-50 border border-gray-100" />Closed</span>
+      </div>
+      <p className="text-xs text-gray-400 mt-1.5">Select an available slot to sponsor. Each slot is held for 15 minutes while you complete payment.</p>
     </div>
   )
 }

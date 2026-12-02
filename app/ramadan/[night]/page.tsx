@@ -29,7 +29,13 @@ export default async function NightPage({ params }: { params: Promise<{ night: s
   ])
 
   const mosqueName = process.env.NEXT_PUBLIC_MOSQUE_NAME ?? 'Our Mosque'
-  const pct = Math.min(100, Math.round((night.raised / night.target) * 100))
+  // When slot-based: sum SPONSORED slot amounts; fall back to legacy open-amount raised
+  const slotRaised = slots.filter(s => s.status === 'SPONSORED').reduce((sum, s) => sum + s.amount, 0)
+  const effectiveRaised = slots.length > 0 ? slotRaised : night.raised
+  const effectiveStatus = slots.length > 0
+    ? (slotRaised >= night.target ? 'sponsored' : slotRaised > 0 ? 'partial' : 'available')
+    : night.status
+  const pct = Math.min(100, Math.round((effectiveRaised / night.target) * 100))
   const confirmedSponsors = night.sponsors.filter(s => s.status === 'confirmed')
 
   return (
@@ -50,7 +56,7 @@ export default async function NightPage({ params }: { params: Promise<{ night: s
           {/* Progress */}
           <div className="mt-5">
             <div className="flex justify-between text-xs mb-1.5">
-              <span className="text-white/60">Raised: <span className="text-white font-semibold">{sgd(night.raised)}</span></span>
+              <span className="text-white/60">Raised: <span className="text-white font-semibold">{sgd(effectiveRaised)}</span></span>
               <span className="text-white/60">Target: <span className="text-white font-semibold">{sgd(night.target)}</span></span>
             </div>
             <div className="w-full h-2 rounded-full bg-white/15">
@@ -60,13 +66,13 @@ export default async function NightPage({ params }: { params: Promise<{ night: s
               />
             </div>
             <div className="flex items-center gap-2 mt-2">
-              {night.status === 'sponsored' && (
+              {effectiveStatus === 'sponsored' && (
                 <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-[#C9A84C]/20 text-[#C9A84C]">Fully Sponsored</span>
               )}
-              {night.status === 'partial' && (
+              {effectiveStatus === 'partial' && (
                 <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-amber-200/20 text-amber-300">{pct}% Sponsored</span>
               )}
-              {night.status === 'available' && (
+              {effectiveStatus === 'available' && (
                 <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-white/10 text-white/60">Available</span>
               )}
             </div>

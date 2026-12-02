@@ -3,7 +3,7 @@
 import { useState, useRef } from 'react'
 import { DONATION_CATEGORIES, PRESET_AMOUNTS, type DonationCategory, type DonationType } from '@/types'
 
-export default function DonationForm() {
+export default function DonationForm({ enableZakat = true }: { enableZakat?: boolean }) {
   const [category, setCategory] = useState<DonationCategory>('sadaqah')
   const [type, setType] = useState<DonationType>('one-time')
   const [amount, setAmount] = useState<number>(25)
@@ -108,7 +108,7 @@ export default function DonationForm() {
         <div>
           <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-3">Donation type</p>
           <div className="space-y-2">
-            {(Object.entries(DONATION_CATEGORIES) as [DonationCategory, typeof DONATION_CATEGORIES[DonationCategory]][]).map(([key, cat]) => (
+            {(Object.entries(DONATION_CATEGORIES) as [DonationCategory, typeof DONATION_CATEGORIES[DonationCategory]][]).filter(([key]) => enableZakat || key !== 'zakat').map(([key, cat]) => (
               <button
                 key={key}
                 onClick={() => setCategory(key)}

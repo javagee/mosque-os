@@ -35,7 +35,11 @@ export default function AdminOrderVerify({ order }: { order: Order }) {
         <div className="flex items-center gap-2 mb-0.5">
           <span className="font-mono text-sm font-bold text-amber-800">{order.reference}</span>
           <span className="text-xs text-amber-600 bg-amber-100 px-2 py-0.5 rounded-full">
-            {order.quantity} coupon{order.quantity > 1 ? 's' : ''}
+            {order.campaign_id === 'ramadan-slot'
+              ? 'Ramadan Sponsorship'
+              : order.campaign_id?.startsWith('qurbani:')
+              ? 'Qurbani Order'
+              : `${order.quantity} coupon${order.quantity > 1 ? 's' : ''}`}
           </span>
         </div>
         <p className="text-sm text-gray-700">
@@ -58,7 +62,13 @@ export default function AdminOrderVerify({ order }: { order: Order }) {
           disabled={loading || done}
           className="px-4 py-2 rounded-xl bg-[#1A3D2B] text-white text-sm font-semibold hover:bg-[#2D6A4F] disabled:opacity-50 transition-colors whitespace-nowrap"
         >
-          {done ? '✓ Verified & Sent' : loading ? 'Sending coupon…' : 'Verify & Send E-Coupon'}
+          {done ? '✓ Verified' : loading
+            ? (order.campaign_id === 'ramadan-slot' ? 'Confirming…' : 'Sending coupon…')
+            : order.campaign_id === 'ramadan-slot'
+            ? 'Verify & Confirm Sponsorship'
+            : order.campaign_id?.startsWith('qurbani:')
+            ? 'Verify & Confirm Qurbani'
+            : 'Verify & Send E-Coupon'}
         </button>
       </div>
     </div>

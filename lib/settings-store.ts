@@ -33,3 +33,10 @@ export async function getAdminNotificationEmail(): Promise<string | null> {
   if (stored) return stored
   return process.env.ADMIN_NOTIFICATION_EMAIL ?? null
 }
+
+// Returns whether zakat collection is enabled (default: true)
+export async function getEnableZakat(): Promise<boolean> {
+  const stored = await getSetting('enable_zakat')
+  if (stored !== null) return stored === 'true'
+  return true
+}

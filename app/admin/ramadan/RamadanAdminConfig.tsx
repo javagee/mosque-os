@@ -253,8 +253,10 @@ export default function RamadanAdminConfig({
         <form onSubmit={handleSetOverride} className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div>
             <label className="block text-xs font-semibold text-gray-500 mb-1">Night (1–30)</label>
-            <input type="number" min="1" max="30" value={overrideNight} onChange={e => setOverrideNight(e.target.value)}
-              className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A3D2B]/20" />
+            <select value={overrideNight} onChange={e => setOverrideNight(e.target.value)}
+              className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A3D2B]/20 bg-white">
+              {Array.from({ length: 30 }, (_, i) => i + 1).map(n => <option key={n} value={n}>Night {n}</option>)}
+            </select>
           </div>
           <div>
             <label className="block text-xs font-semibold text-gray-500 mb-1">Target (S$)</label>
@@ -343,8 +345,10 @@ export default function RamadanAdminConfig({
         <form onSubmit={handleCreateSlots} className="grid grid-cols-2 sm:grid-cols-3 gap-3">
           <div>
             <label className="block text-xs font-semibold text-gray-500 mb-1">Night (1–30)</label>
-            <input type="number" min="1" max="30" value={slotNight} onChange={e => setSlotNight(e.target.value)}
-              className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A3D2B]/20" />
+            <select value={slotNight} onChange={e => setSlotNight(e.target.value)}
+              className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A3D2B]/20 bg-white">
+              {Array.from({ length: 30 }, (_, i) => i + 1).map(n => <option key={n} value={n}>Night {n}</option>)}
+            </select>
           </div>
           <div>
             <label className="block text-xs font-semibold text-gray-500 mb-1">Amount per slot (S$)</label>
@@ -445,8 +449,10 @@ export default function RamadanAdminConfig({
         <form onSubmit={handleAddExpense} className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-2">
           <div>
             <label className="block text-xs font-semibold text-gray-500 mb-1">Night</label>
-            <input type="number" min="1" max="30" value={expenseNight} onChange={e => setExpenseNight(e.target.value)}
-              className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A3D2B]/20" />
+            <select value={expenseNight} onChange={e => setExpenseNight(e.target.value)}
+              className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A3D2B]/20 bg-white">
+              {Array.from({ length: 30 }, (_, i) => i + 1).map(n => <option key={n} value={n}>Night {n}</option>)}
+            </select>
           </div>
           <div className="sm:col-span-2">
             <label className="block text-xs font-semibold text-gray-500 mb-1">Label</label>
