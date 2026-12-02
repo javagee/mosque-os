@@ -23,6 +23,8 @@ export default function SlotGrid({ slots, night }: { slots: RamadanSlot[]; night
   const [error, setError] = useState('')
   const [countdown, setCountdown] = useState(0)
   const [orderRef, setOrderRef] = useState('')
+  const mealTypes = [...new Set(slots.map(s => s.meal_type))] as RamadanSlot['meal_type'][]
+  const [activeMeal, setActiveMeal] = useState<RamadanSlot['meal_type'] | 'ALL'>('ALL')
 
   // Countdown timer while holding
   const startCountdown = (expiresAt: number) => {
@@ -90,8 +92,9 @@ export default function SlotGrid({ slots, night }: { slots: RamadanSlot[]; night
     }
   }
 
-  const available = slots.filter(s => s.status === 'AVAILABLE').length
-  const sponsored = slots.filter(s => s.status === 'SPONSORED').length
+  const visibleSlots = activeMeal === 'ALL' ? slots : slots.filter(s => s.meal_type === activeMeal)
+  const available = visibleSlots.filter(s => s.status === 'AVAILABLE').length
+  const sponsored = visibleSlots.filter(s => s.status === 'SPONSORED').length
 
   if (!slots.length) return null
 
@@ -201,10 +204,24 @@ export default function SlotGrid({ slots, night }: { slots: RamadanSlot[]; night
         </span>
       </div>
 
+      {mealTypes.length > 1 && (
+        <div className="flex gap-1.5 mb-3">
+          {(['ALL', ...mealTypes] as const).map(t => (
+            <button
+              key={t}
+              onClick={() => setActiveMeal(t)}
+              className={`px-3 py-1 text-xs font-semibold rounded-full transition-colors ${activeMeal === t ? 'bg-[#1A3D2B] text-white' : 'bg-gray-100 text-gray-500 hover:bg-gray-200'}`}
+            >
+              {t === 'ALL' ? 'All' : t.charAt(0) + t.slice(1).toLowerCase()}
+            </button>
+          ))}
+        </div>
+      )}
+
       {error && <p className="text-sm text-red-600 bg-red-50 px-3 py-2 rounded-lg mb-3">{error}</p>}
 
       <div className="grid grid-cols-5 gap-1.5">
-        {slots.map(slot => {
+        {visibleSlots.map(slot => {
           const isAvail = slot.status === 'AVAILABLE'
           const isHeld = slot.status === 'HELD'
           const isFull = slot.status === 'SPONSORED'

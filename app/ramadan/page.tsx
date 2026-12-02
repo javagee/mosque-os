@@ -172,7 +172,7 @@ export default async function RamadanPage() {
           <>
             <div className="flex items-center justify-between mb-4">
               <h2 className="font-bold text-[#1A3D2B] text-sm">Select a night to sponsor</h2>
-              <p className="text-xs text-gray-400">Click any night to give</p>
+              <Link href="/ramadan/wall" className="text-xs font-semibold text-[#1A3D2B] hover:underline">Donor wall →</Link>
             </div>
 
             {/* 30-night grid */}

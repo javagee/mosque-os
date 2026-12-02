@@ -90,6 +90,7 @@ export async function POST(
 
     const BREVO_API_KEY = process.env.BREVO_API_KEY
     const mosqueName = process.env.NEXT_PUBLIC_MOSQUE_NAME ?? 'Our Mosque'
+    const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'https://mosque-os-ai.vercel.app'
     if (BREVO_API_KEY && !BREVO_API_KEY.includes('REPLACE_ME') && BREVO_API_KEY.length > 10) {
       const sender = { name: mosqueName, email: process.env.BREVO_FROM_EMAIL ?? 'noreply@mosque.sg' }
       // Generate PDF receipt
@@ -148,6 +149,9 @@ export async function POST(
       May Allah accept your generosity and bless you abundantly.
     </p>
   </div>
+  <a href="${appUrl}/ramadan/status/${order.reference}" style="display:inline-block;background:#F0F4F3;color:#1A3D2B;padding:10px 20px;border-radius:10px;text-decoration:none;font-weight:bold;font-size:13px;border:1px solid #1A3D2B30;">
+    View sponsorship status →
+  </a>
   <p style="margin-top:20px;font-size:11px;color:#aaa;text-align:center;">This is not a tax-deduction receipt. ${mosqueName} · Powered by Imara</p>
 </div>`,
           }),

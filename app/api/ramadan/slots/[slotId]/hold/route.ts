@@ -17,9 +17,13 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slo
   const slot = await getRamadanSlot(year, slotId)
   if (!slot) return NextResponse.json({ error: 'Slot not found' }, { status: 404 })
 
-  // D3: enforce booking cutoff (Iftar 4 PM, Sahur D-3)
-  if (slot.booking_cutoff_at && new Date() >= new Date(slot.booking_cutoff_at)) {
-    return NextResponse.json({ error: 'Booking period has closed for this slot' }, { status: 409 })
+  // D3: enforce booking cutoff. IFTAR/SAHUR must have one; missing = misconfigured slot.
+  if (slot.booking_cutoff_at) {
+    if (new Date() >= new Date(slot.booking_cutoff_at)) {
+      return NextResponse.json({ error: 'Booking period has closed for this slot' }, { status: 409 })
+    }
+  } else if (slot.meal_type !== 'GENERAL') {
+    return NextResponse.json({ error: 'Booking cutoff not configured for this slot' }, { status: 409 })
   }
 
   const holdToken = generateHoldToken()
