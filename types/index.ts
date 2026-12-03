@@ -67,9 +67,28 @@ export type CouponStatus = 'active' | 'redeemed' | 'expired'
 
 export type CampaignType = 'coupon' | 'product' | 'tiered' | 'recurring_weekly'
 
+export type ProgressUnit = 'amount' | 'coupons' | 'boxes' | 'meals' | 'packs' | 'items'
+
 export interface CampaignPackage {
   label: string
-  amount: number  // in cents
+  amount: number      // in cents
+  slot_count?: number // total slots available for this package
+  slots_sponsored?: number // how many slots have verified payments
+}
+
+export interface TargetHistoryEntry {
+  target: number      // in cents (for tiered: total target)
+  changed_at: string  // ISO string
+  reason: string
+}
+
+export interface BasketItem {
+  campaign_id: string
+  campaign_name: string
+  package_label?: string
+  denomination?: number  // in cents, for recurring_weekly
+  quantity: number
+  unit_price: number     // in cents
 }
 
 export interface Campaign {
@@ -88,12 +107,17 @@ export interface Campaign {
   active: boolean
   created_at: string
   // Extended fields
-  campaign_type?: CampaignType         // default: 'coupon'
-  mosque_split_pct?: number            // 0–100; default 50
-  merchant_pin?: string                // per-campaign merchant portal PIN
-  delivery_threshold_qty?: number      // product: free delivery at or above this qty
-  packages?: CampaignPackage[]         // tiered: selectable donation packages
-  weekly_target?: number               // recurring_weekly: target in cents per week
+  campaign_type?: CampaignType
+  mosque_split_pct?: number
+  merchant_pin?: string
+  delivery_threshold_qty?: number
+  packages?: CampaignPackage[]
+  weekly_target?: number
+  denominations?: number[]             // recurring_weekly: selectable cent amounts
+  progress_unit?: ProgressUnit         // default: 'amount'
+  show_progress?: boolean              // default: true
+  campaign_target?: number             // tiered: consolidated target in cents
+  target_history?: TargetHistoryEntry[]
 }
 
 // ── Order types (PayNow flow) ─────────────────────────────────────────────────
@@ -124,6 +148,7 @@ export interface Order {
   delivery_address?: string    // product campaigns
   package_label?: string       // tiered campaigns
   week_key?: string            // recurring_weekly campaigns (YYYY-Www)
+  basket_items?: BasketItem[]  // SYS-005: multi-item basket orders
 }
 
 // ── Ramadan Sadaqah Board types ───────────────────────────────────────────────

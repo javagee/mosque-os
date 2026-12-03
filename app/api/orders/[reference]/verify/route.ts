@@ -50,6 +50,20 @@ export async function POST(
       }))
       await db.createCoupons(inserts, campaign)
       await db.updateCampaignSoldCount(order.campaign_id, order.quantity)
+      // SYS-004: for tiered campaigns, increment slots_sponsored on the matching package
+      if (campaign.campaign_type === 'tiered' && order.package_label && campaign.packages) {
+        const updatedPackages = campaign.packages.map(p =>
+          p.label === order.package_label
+            ? { ...p, slots_sponsored: (p.slots_sponsored ?? 0) + 1 }
+            : p
+        )
+        await db.updateCampaign(order.campaign_id, { packages: updatedPackages })
+      }
+      // ARCH-002: increment annual transaction count
+      try {
+        const { incrementTransactionCount } = await import('@/lib/settings-store')
+        await incrementTransactionCount()
+      } catch { /* non-fatal */ }
     }
   } catch (e) {
     console.error('Failed to create coupons after verification:', e)
@@ -58,6 +72,30 @@ export async function POST(
   // Save verified status + tokens to order so resend endpoint can find them
   const updated = { ...order, status: 'verified' as const, verified_at: new Date().toISOString(), coupon_tokens: tokens }
   await saveOrder(updated)
+
+  // SYS-005: for basket orders, increment sold count for each campaign item
+  if (order.campaign_id === 'basket' && order.basket_items?.length) {
+    for (const item of order.basket_items) {
+      try {
+        await db.updateCampaignSoldCount(item.campaign_id, item.quantity)
+        // increment slots_sponsored for tiered basket items
+        const c = await db.getCampaign(item.campaign_id)
+        if (c?.campaign_type === 'tiered' && item.package_label && c.packages) {
+          const updatedPkgs = c.packages.map(p =>
+            p.label === item.package_label ? { ...p, slots_sponsored: (p.slots_sponsored ?? 0) + item.quantity } : p
+          )
+          await db.updateCampaign(item.campaign_id, { packages: updatedPkgs })
+        }
+      } catch (e) {
+        console.error(`Basket item counter update failed for campaign ${item.campaign_id}:`, e)
+      }
+    }
+    try {
+      const { incrementTransactionCount } = await import('@/lib/settings-store')
+      await incrementTransactionCount()
+    } catch { /* non-fatal */ }
+    return NextResponse.json({ success: true })
+  }
 
   // If this is a Ramadan cash slot order, mark slot SPONSORED and email donor
   if (order.campaign_id === 'ramadan-slot') {

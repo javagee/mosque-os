@@ -20,6 +20,7 @@ export default function CheckoutPage() {
   const router = useRouter()
   const id = params.id as string
   const initialQty = parseInt(searchParams.get('qty') ?? '1', 10)
+  const presetDenomination = searchParams.get('denomination') ? parseInt(searchParams.get('denomination')!, 10) : null
 
   const [campaign, setCampaign] = useState<Campaign | null>(null)
   const [loading, setLoading] = useState(true)
@@ -94,8 +95,11 @@ export default function CheckoutPage() {
 
   const isProduct = campaign.campaign_type === 'product'
   const isTiered = campaign.campaign_type === 'tiered'
+  const isRecurring = campaign.campaign_type === 'recurring_weekly'
   const selectedPkg = isTiered ? campaign.packages?.find(p => p.label === selectedPackage) : null
-  const unitPrice = selectedPkg ? selectedPkg.amount : campaign.coupon_price
+  // MOS-006: denomination preset from URL
+  const effectiveDenomination = isRecurring && presetDenomination ? presetDenomination : null
+  const unitPrice = selectedPkg ? selectedPkg.amount : (effectiveDenomination ?? campaign.coupon_price)
   const total = unitPrice * (isTiered ? 1 : quantity)
   const soldOut = campaign.total_coupons != null && campaign.coupons_sold >= campaign.total_coupons
   const remaining = campaign.total_coupons ? campaign.total_coupons - campaign.coupons_sold : null
@@ -245,7 +249,9 @@ export default function CheckoutPage() {
           <div className="bg-[#1A3D2B] rounded-2xl p-5 text-white">
             <div className="flex justify-between text-sm mb-2">
               <span className="text-green-300/70">
-                {isTiered && selectedPkg ? selectedPkg.label : `${quantity} × ${formatCurrency(unitPrice, campaign.currency)}`}
+                {isTiered && selectedPkg ? selectedPkg.label :
+                 effectiveDenomination ? `Infaq Jumaat — ${formatCurrency(effectiveDenomination, campaign.currency)}` :
+                 `${quantity} × ${formatCurrency(unitPrice, campaign.currency)}`}
               </span>
               <span>{formatCurrency(total, campaign.currency)}</span>
             </div>

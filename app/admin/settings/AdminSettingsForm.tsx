@@ -2,9 +2,22 @@
 
 import { useState } from 'react'
 
-export default function AdminSettingsForm({ initialEmail, initialEnableZakat }: { initialEmail: string; initialEnableZakat: boolean }) {
+export default function AdminSettingsForm({
+  initialEmail,
+  initialEnableZakat,
+  transactionCount,
+  annualAllocation,
+  year,
+}: {
+  initialEmail: string
+  initialEnableZakat: boolean
+  transactionCount: number
+  annualAllocation: number
+  year: number
+}) {
   const [email, setEmail] = useState(initialEmail)
   const [enableZakat, setEnableZakat] = useState(initialEnableZakat)
+  const [allocation, setAllocation] = useState(annualAllocation)
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -19,7 +32,7 @@ export default function AdminSettingsForm({ initialEmail, initialEnableZakat }: 
       const res = await fetch('/api/admin/settings', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ notificationEmail: email, enableZakat }),
+        body: JSON.stringify({ notificationEmail: email, enableZakat, annualAllocation: allocation }),
       })
       const data = await res.json()
       if (!res.ok) {
@@ -67,6 +80,39 @@ export default function AdminSettingsForm({ initialEmail, initialEnableZakat }: 
         >
           <div className={`w-5 h-5 bg-white rounded-full m-0.5 transition-transform shadow-sm ${enableZakat ? 'translate-x-5' : 'translate-x-0'}`} />
         </button>
+      </div>
+
+      {/* ARCH-002: Annual transaction quota */}
+      <div className="py-3 border-t border-gray-100 space-y-3">
+        <div>
+          <p className="text-sm font-600 text-gray-700">Annual transaction allocation</p>
+          <p className="text-xs text-gray-400 mt-0.5">Set the max verified transactions per year. Used to monitor usage.</p>
+        </div>
+        <div className="flex items-center gap-3">
+          <input
+            type="number"
+            min={1}
+            value={allocation}
+            onChange={e => setAllocation(parseInt(e.target.value, 10) || 1000)}
+            className="w-28 px-3 py-2 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#1A3D2B]/30 focus:border-[#1A3D2B]"
+          />
+          <span className="text-xs text-gray-500">transactions / year</span>
+        </div>
+        <div className="bg-gray-50 rounded-xl p-4 space-y-2">
+          <div className="flex justify-between text-xs text-gray-500">
+            <span>Used in {year}: <strong className="text-[#1A3D2B]">{transactionCount}</strong></span>
+            <span>Limit: <strong>{allocation}</strong></span>
+          </div>
+          <div className="h-2 bg-gray-200 rounded-full overflow-hidden">
+            <div
+              className={`h-full rounded-full transition-all ${transactionCount / allocation >= 0.9 ? 'bg-red-500' : transactionCount / allocation >= 0.7 ? 'bg-amber-500' : 'bg-[#1A3D2B]'}`}
+              style={{ width: `${Math.min(100, Math.round(transactionCount / allocation * 100))}%` }}
+            />
+          </div>
+          {transactionCount / allocation >= 0.8 && (
+            <p className="text-xs text-amber-700 font-semibold">Warning: approaching annual allocation limit</p>
+          )}
+        </div>
       </div>
 
       {error && (

@@ -1,19 +1,22 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getAdminNotificationEmail, getEnableZakat, setSetting, deleteSetting } from '@/lib/settings-store'
+import { getAdminNotificationEmail, getEnableZakat, setSetting, deleteSetting, getTransactionCount, getAnnualAllocation } from '@/lib/settings-store'
 
 export const dynamic = 'force-dynamic'
 
 export async function GET() {
-  const [notificationEmail, enableZakat] = await Promise.all([
+  const year = new Date().getFullYear()
+  const [notificationEmail, enableZakat, transactionCount, annualAllocation] = await Promise.all([
     getAdminNotificationEmail(),
     getEnableZakat(),
+    getTransactionCount(year),
+    getAnnualAllocation(),
   ])
-  return NextResponse.json({ notificationEmail: notificationEmail ?? '', enableZakat })
+  return NextResponse.json({ notificationEmail: notificationEmail ?? '', enableZakat, transactionCount, annualAllocation, year })
 }
 
 export async function PUT(req: NextRequest) {
   const body = await req.json()
-  const { notificationEmail, enableZakat } = body as { notificationEmail?: string; enableZakat?: boolean }
+  const { notificationEmail, enableZakat, annualAllocation } = body as { notificationEmail?: string; enableZakat?: boolean; annualAllocation?: number }
 
   if (notificationEmail === undefined && enableZakat === undefined) {
     return NextResponse.json({ error: 'Nothing to update' }, { status: 400 })
@@ -33,6 +36,10 @@ export async function PUT(req: NextRequest) {
 
   if (enableZakat !== undefined) {
     await setSetting('enable_zakat', enableZakat ? 'true' : 'false')
+  }
+
+  if (annualAllocation !== undefined && annualAllocation > 0) {
+    await setSetting('annual_allocation', String(annualAllocation))
   }
 
   return NextResponse.json({ success: true })

@@ -74,6 +74,11 @@ export class UpstashProvider implements DbProvider {
       delivery_threshold_qty: data.delivery_threshold_qty,
       packages: data.packages,
       weekly_target: data.weekly_target,
+      denominations: data.denominations,
+      progress_unit: data.progress_unit,
+      show_progress: data.show_progress,
+      campaign_target: data.campaign_target,
+      target_history: data.target_history,
     }
     const ops: Promise<unknown>[] = [
       redis.set(`${p}campaign:${id}`, campaign),

@@ -43,6 +43,11 @@ export interface CampaignInsertData {
   delivery_threshold_qty?: number
   packages?: import('@/types').CampaignPackage[]
   weekly_target?: number
+  denominations?: number[]
+  progress_unit?: import('@/types').ProgressUnit
+  show_progress?: boolean
+  campaign_target?: number
+  target_history?: import('@/types').TargetHistoryEntry[]
 }
 
 export interface DbProvider {

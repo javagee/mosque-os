@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation'
 import { db } from '@/lib/db'
 import CampaignPurchaseForm from '@/components/coupon/CampaignPurchaseForm'
 import WeeklyProgress from './WeeklyProgress'
+import AddToBasketButton from './AddToBasketButton'
 
 export const dynamic = 'force-dynamic'
 
@@ -21,6 +22,8 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
   if (!campaign) notFound()
 
   const mosqueName = process.env.NEXT_PUBLIC_MOSQUE_NAME ?? 'Our Mosque'
+  const showProgress = campaign.show_progress !== false
+  const progressUnit = campaign.progress_unit ?? 'amount'
   const progress = campaign.total_coupons
     ? Math.min(100, Math.round((campaign.coupons_sold / campaign.total_coupons) * 100))
     : null
@@ -88,11 +91,14 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
           )}
         </div>
 
-        {/* Progress */}
-        {progress !== null && (
+        {/* ARCH-001/SYS-006: Progress bar (hidden when show_progress=false) */}
+        {showProgress && progress !== null && (
           <div className="bg-white rounded-2xl border border-gray-100 p-4 mb-6">
             <div className="flex justify-between text-xs text-gray-500 mb-2">
-              <span><strong className="text-[#1A3D2B]">{campaign.coupons_sold}</strong> coupons sold</span>
+              <span>
+                <strong className="text-[#1A3D2B]">{campaign.coupons_sold}</strong>
+                {' '}{progressUnit === 'amount' ? 'coupons sold' : progressUnit + ' sold'}
+              </span>
               <span>{campaign.total_coupons} total</span>
             </div>
             <div className="h-2 bg-gray-100 rounded-full overflow-hidden">
@@ -104,9 +110,66 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
           </div>
         )}
 
+        {/* MOS-007: Tiered campaign per-package progress bars */}
+        {showProgress && campaign.campaign_type === 'tiered' && campaign.packages && campaign.packages.some(p => p.slot_count != null) && (
+          <div className="bg-white rounded-2xl border border-gray-100 p-4 mb-6 space-y-3">
+            <p className="text-xs font-semibold text-gray-500">Package availability</p>
+            {campaign.packages.map(pkg => {
+              const filled = pkg.slots_sponsored ?? 0
+              const total = pkg.slot_count
+              const pct = total ? Math.min(100, Math.round(filled / total * 100)) : 0
+              const full = total != null && filled >= total
+              return (
+                <div key={pkg.label}>
+                  <div className="flex justify-between text-xs mb-1">
+                    <span className="font-semibold text-gray-700">{pkg.label}</span>
+                    <span className={full ? 'text-red-500 font-semibold' : 'text-gray-400'}>
+                      {full ? 'Full' : total != null ? `${filled}/${total}` : `${filled} sponsored`}
+                    </span>
+                  </div>
+                  {total != null && (
+                    <div className="h-1.5 bg-gray-100 rounded-full overflow-hidden">
+                      <div className={`h-full rounded-full transition-all ${full ? 'bg-red-400' : 'bg-[#1A3D2B]'}`} style={{ width: `${pct}%` }} />
+                    </div>
+                  )}
+                </div>
+              )
+            })}
+            {campaign.campaign_target && (
+              <div className="pt-2 border-t border-gray-100">
+                <div className="flex justify-between text-xs mb-1">
+                  <span className="text-gray-500">Total raised</span>
+                  <span className="font-semibold text-[#1A3D2B]">
+                    {formatCurrency(campaign.packages.reduce((s, p) => s + (p.slots_sponsored ?? 0) * p.amount, 0), campaign.currency)}
+                    {' '}/ {formatCurrency(campaign.campaign_target, campaign.currency)}
+                  </span>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Weekly progress for recurring campaigns */}
         {campaign.campaign_type === 'recurring_weekly' && (
           <WeeklyProgress campaignId={id} />
+        )}
+
+        {/* MOS-006: Denomination quick-select for recurring_weekly */}
+        {campaign.campaign_type === 'recurring_weekly' && campaign.denominations && campaign.denominations.length > 0 && (
+          <div className="bg-white rounded-2xl border border-gray-100 p-4 mb-4">
+            <p className="text-xs font-semibold text-gray-500 mb-3">Quick select amount</p>
+            <div className="flex flex-wrap gap-2">
+              {campaign.denominations.map(d => (
+                <a
+                  key={d}
+                  href={`/campaigns/${id}/checkout?denomination=${d}`}
+                  className="px-4 py-2.5 rounded-xl border-2 border-[#1A3D2B] text-[#1A3D2B] font-700 text-sm hover:bg-[#1A3D2B] hover:text-white transition-colors"
+                >
+                  {formatCurrency(d, campaign.currency)}
+                </a>
+              ))}
+            </div>
+          </div>
         )}
 
         {/* Purchase form */}
@@ -118,6 +181,8 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
              'Buy a fundraising coupon'}
           </h2>
           <CampaignPurchaseForm campaign={campaign} />
+          {/* SYS-005: basket support for non-recurring campaigns */}
+          <AddToBasketButton campaign={campaign} />
         </div>
 
         {/* Direct donation fallback */}

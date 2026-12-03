@@ -1,9 +1,202 @@
 'use client'
 
 import { useState } from 'react'
-import type { Campaign } from '@/types'
+import type { Campaign, CampaignPackage, ProgressUnit } from '@/types'
 import type { CampaignInsertData } from '@/lib/db/types'
 import AdminSidebarLayout from '@/components/admin/AdminSidebarLayout'
+
+const PROGRESS_UNITS: { value: ProgressUnit; label: string }[] = [
+  { value: 'amount', label: 'Amount (S$)' },
+  { value: 'coupons', label: 'Coupons' },
+  { value: 'boxes', label: 'Boxes' },
+  { value: 'meals', label: 'Meals' },
+  { value: 'packs', label: 'Packs' },
+  { value: 'items', label: 'Items' },
+]
+
+// SYS-003: target increase with audit trail
+function TargetAdjuster({
+  form,
+  set,
+}: {
+  form: CampaignInsertData
+  set: (key: keyof CampaignInsertData, value: unknown) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const [newTarget, setNewTarget] = useState('')
+  const [reason, setReason] = useState('')
+
+  function apply() {
+    const cents = Math.round(parseFloat(newTarget || '0') * 100)
+    if (cents <= (form.total_coupons ?? 0) * (form.coupon_price ?? 0) && form.campaign_type !== 'tiered') return
+    const history = [...(form.target_history ?? []), {
+      target: cents,
+      changed_at: new Date().toISOString(),
+      reason: reason.trim() || 'Admin adjustment',
+    }]
+    if (form.campaign_type === 'tiered') {
+      set('campaign_target', cents)
+    } else {
+      set('total_coupons', Math.round(cents / (form.coupon_price || 100)))
+    }
+    set('target_history', history)
+    setOpen(false); setNewTarget(''); setReason('')
+  }
+
+  if (!open) {
+    return (
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="text-xs text-[#1A3D2B] hover:underline font-semibold"
+      >
+        + Adjust target
+      </button>
+    )
+  }
+
+  return (
+    <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 space-y-3">
+      <p className="text-xs font-semibold text-amber-800">Adjust campaign target</p>
+      <div className="flex gap-2">
+        <div className="flex-1">
+          <label className="text-xs text-gray-500 mb-1 block">{form.campaign_type === 'tiered' ? 'New total target (S$)' : 'New voucher capacity'}</label>
+          <input
+            type="number"
+            value={newTarget}
+            onChange={e => setNewTarget(e.target.value)}
+            placeholder={form.campaign_type === 'tiered' ? '50000' : '200'}
+            className="w-full px-3 py-2 text-sm border border-amber-200 rounded-lg focus:outline-none"
+          />
+        </div>
+      </div>
+      <div>
+        <label className="text-xs text-gray-500 mb-1 block">Reason *</label>
+        <input
+          type="text"
+          value={reason}
+          onChange={e => setReason(e.target.value)}
+          placeholder="e.g. Increased demand, extended campaign"
+          className="w-full px-3 py-2 text-sm border border-amber-200 rounded-lg focus:outline-none"
+        />
+      </div>
+      {form.target_history && form.target_history.length > 0 && (
+        <div className="text-xs text-amber-700 space-y-0.5">
+          <p className="font-semibold">History:</p>
+          {form.target_history.slice(-3).map((h, i) => (
+            <p key={i}>{new Date(h.changed_at).toLocaleDateString('en-SG')} — {h.reason}</p>
+          ))}
+        </div>
+      )}
+      <div className="flex gap-2">
+        <button type="button" onClick={apply} disabled={!newTarget || !reason.trim()} className="px-3 py-1.5 bg-amber-600 text-white text-xs rounded-lg hover:bg-amber-700 disabled:opacity-40 transition-colors">Apply</button>
+        <button type="button" onClick={() => setOpen(false)} className="px-3 py-1.5 text-xs text-gray-500 border border-gray-200 rounded-lg">Cancel</button>
+      </div>
+    </div>
+  )
+}
+
+// SYS-001/002/007: package editor with slot counts and deletion protection
+function PackageEditor({
+  packages,
+  onChange,
+  editingCampaignId,
+}: {
+  packages: CampaignPackage[]
+  onChange: (pkgs: CampaignPackage[]) => void
+  editingCampaignId: string | undefined
+}) {
+  const [newLabel, setNewLabel] = useState('')
+  const [newAmount, setNewAmount] = useState('')
+  const [newSlotCount, setNewSlotCount] = useState('')
+  const [deleting, setDeleting] = useState<string | null>(null)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
+
+  function addPackage() {
+    const label = newLabel.trim()
+    const amount = Math.round(parseFloat(newAmount || '0') * 100)
+    if (!label || amount <= 0) return
+    const slotCount = newSlotCount ? parseInt(newSlotCount, 10) : undefined
+    onChange([...packages, { label, amount, slot_count: slotCount, slots_sponsored: 0 }])
+    setNewLabel(''); setNewAmount(''); setNewSlotCount('')
+  }
+
+  async function removePackage(label: string) {
+    setDeleting(label); setDeleteError(null)
+    // SYS-002: check if any verified orders use this package
+    if (editingCampaignId) {
+      try {
+        const res = await fetch(`/api/admin/campaigns/${editingCampaignId}/packages/check?label=${encodeURIComponent(label)}`)
+        const data = await res.json()
+        if (data.count > 0) {
+          setDeleteError(`Cannot remove "${label}" — ${data.count} verified order${data.count > 1 ? 's' : ''} exist for this package.`)
+          setDeleting(null)
+          return
+        }
+      } catch { /* non-fatal, allow deletion */ }
+    }
+    onChange(packages.filter(p => p.label !== label))
+    setDeleting(null)
+  }
+
+  return (
+    <div>
+      <label className="block text-xs font-semibold text-gray-500 mb-2">Packages</label>
+      {deleteError && <p className="text-xs text-red-600 bg-red-50 border border-red-100 rounded-lg px-3 py-2 mb-2">{deleteError}</p>}
+      <div className="space-y-2 mb-3">
+        {packages.map(pkg => (
+          <div key={pkg.label} className="flex items-center gap-2 bg-gray-50 rounded-xl px-3 py-2.5">
+            <span className="flex-1 text-sm font-semibold text-gray-800">{pkg.label}</span>
+            <span className="text-sm text-[#1A3D2B] font-bold">S${(pkg.amount / 100).toFixed(0)}</span>
+            {pkg.slot_count != null && (
+              <span className="text-xs text-gray-400">{pkg.slots_sponsored ?? 0}/{pkg.slot_count} slots</span>
+            )}
+            <button
+              type="button"
+              onClick={() => removePackage(pkg.label)}
+              disabled={deleting === pkg.label}
+              className="text-red-400 hover:text-red-600 text-xs font-bold px-2 py-1 rounded disabled:opacity-40"
+            >
+              {deleting === pkg.label ? '…' : '×'}
+            </button>
+          </div>
+        ))}
+        {packages.length === 0 && <p className="text-xs text-gray-400">No packages yet.</p>}
+      </div>
+      <div className="flex gap-2 flex-wrap">
+        <input
+          type="text"
+          value={newLabel}
+          onChange={e => setNewLabel(e.target.value)}
+          placeholder="Label (e.g. Silver)"
+          className="flex-1 min-w-0 px-3 py-2 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#1A3D2B]/30"
+        />
+        <input
+          type="number"
+          value={newAmount}
+          onChange={e => setNewAmount(e.target.value)}
+          placeholder="S$ amount"
+          className="w-24 px-3 py-2 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#1A3D2B]/30"
+        />
+        <input
+          type="number"
+          value={newSlotCount}
+          onChange={e => setNewSlotCount(e.target.value)}
+          placeholder="# slots"
+          className="w-20 px-3 py-2 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#1A3D2B]/30"
+        />
+        <button
+          type="button"
+          onClick={addPackage}
+          className="px-4 py-2 bg-[#1A3D2B] text-white text-sm rounded-xl hover:bg-[#2D6A4F] transition-colors"
+        >
+          Add
+        </button>
+      </div>
+      <p className="text-xs text-gray-400 mt-1.5">Leave slots blank for unlimited.</p>
+    </div>
+  )
+}
 
 const EMPTY_FORM: CampaignInsertData = {
   name: '',
@@ -15,6 +208,8 @@ const EMPTY_FORM: CampaignInsertData = {
   redemption_end: '',
   image_url: '',
   active: true,
+  show_progress: true,
+  progress_unit: 'amount',
 }
 
 function fmt(cents: number) {
@@ -25,10 +220,12 @@ function CampaignForm({
   initial,
   onSave,
   onCancel,
+  editingCampaignId,
 }: {
   initial: CampaignInsertData
   onSave: (data: CampaignInsertData) => Promise<void>
   onCancel: () => void
+  editingCampaignId?: string
 }) {
   const [form, setForm] = useState<CampaignInsertData>(initial)
   const [saving, setSaving] = useState(false)
@@ -79,6 +276,21 @@ function CampaignForm({
             className="w-full px-3 py-2.5 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#1A3D2B]/30 focus:border-[#1A3D2B]"
           />
         </div>
+      </div>
+
+      {/* Campaign type selector */}
+      <div>
+        <label className="block text-xs font-semibold text-gray-500 mb-1.5">Campaign type</label>
+        <select
+          value={form.campaign_type ?? 'coupon'}
+          onChange={e => set('campaign_type', e.target.value)}
+          className="w-full px-3 py-2.5 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#1A3D2B]/30 focus:border-[#1A3D2B] bg-white"
+        >
+          <option value="coupon">Coupon — standard fundraising voucher</option>
+          <option value="product">Product — physical delivery with address</option>
+          <option value="tiered">Tiered (Saham Akhirat) — package slot sponsorships</option>
+          <option value="recurring_weekly">Recurring Weekly (Infaq Jumaat) — weekly targets</option>
+        </select>
       </div>
 
       <div>
@@ -144,6 +356,102 @@ function CampaignForm({
           placeholder="https://..."
           className="w-full px-3 py-2.5 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#1A3D2B]/30 focus:border-[#1A3D2B]"
         />
+      </div>
+
+      {/* ARCH-001: progress unit */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label className="block text-xs font-semibold text-gray-500 mb-1.5">Progress unit</label>
+          <select
+            value={form.progress_unit ?? 'amount'}
+            onChange={e => set('progress_unit', e.target.value as ProgressUnit)}
+            className="w-full px-3 py-2.5 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#1A3D2B]/30 focus:border-[#1A3D2B] bg-white"
+          >
+            {PROGRESS_UNITS.map(u => <option key={u.value} value={u.value}>{u.label}</option>)}
+          </select>
+        </div>
+        {/* Campaign target for tiered campaigns */}
+        {form.campaign_type === 'tiered' && (
+          <div>
+            <label className="block text-xs font-semibold text-gray-500 mb-1.5">Campaign target (S$)</label>
+            <div className="relative">
+              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-400">S$</span>
+              <input
+                type="number"
+                min="0"
+                step="1"
+                value={form.campaign_target ? form.campaign_target / 100 : ''}
+                onChange={e => set('campaign_target', Math.round(parseFloat(e.target.value || '0') * 100))}
+                placeholder="50000"
+                className="w-full pl-8 pr-3 py-2.5 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#1A3D2B]/30 focus:border-[#1A3D2B]"
+              />
+            </div>
+          </div>
+        )}
+        {/* Weekly target for recurring_weekly campaigns */}
+        {form.campaign_type === 'recurring_weekly' && (
+          <div>
+            <label className="block text-xs font-semibold text-gray-500 mb-1.5">Weekly target (S$)</label>
+            <div className="relative">
+              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-400">S$</span>
+              <input
+                type="number"
+                min="0"
+                step="1"
+                value={form.weekly_target ? form.weekly_target / 100 : ''}
+                onChange={e => set('weekly_target', Math.round(parseFloat(e.target.value || '0') * 100))}
+                placeholder="600"
+                className="w-full pl-8 pr-3 py-2.5 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#1A3D2B]/30 focus:border-[#1A3D2B]"
+              />
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* MOS-006: denominations for recurring_weekly */}
+      {form.campaign_type === 'recurring_weekly' && (
+        <div>
+          <label className="block text-xs font-semibold text-gray-500 mb-1.5">Denomination buttons (S$, comma-separated)</label>
+          <input
+            type="text"
+            value={(form.denominations ?? []).map(d => d / 100).join(', ')}
+            onChange={e => {
+              const vals = e.target.value.split(',').map(s => Math.round(parseFloat(s.trim()) * 100)).filter(v => v > 0)
+              set('denominations', vals.length ? vals : undefined)
+            }}
+            placeholder="10, 20, 50, 100"
+            className="w-full px-3 py-2.5 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#1A3D2B]/30 focus:border-[#1A3D2B]"
+          />
+          <p className="text-xs text-gray-400 mt-1">Each value creates a quick-select button on the campaign page.</p>
+        </div>
+      )}
+
+      {/* MOS-007 / SYS-001 / SYS-002: packages editor for tiered campaigns */}
+      {form.campaign_type === 'tiered' && (
+        <PackageEditor
+          packages={form.packages ?? []}
+          onChange={pkgs => set('packages', pkgs)}
+          editingCampaignId={editingCampaignId}
+        />
+      )}
+
+      {/* SYS-003: target increase with audit trail (edit mode only) */}
+      {editingCampaignId && (
+        <TargetAdjuster form={form} set={set} />
+      )}
+
+      {/* SYS-006: show_progress toggle */}
+      <div className="flex items-center gap-3 pt-1 border-t border-gray-100">
+        <button
+          type="button"
+          onClick={() => set('show_progress', !(form.show_progress ?? true))}
+          className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${(form.show_progress ?? true) ? 'bg-[#1A3D2B]' : 'bg-gray-300'}`}
+        >
+          <span className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${(form.show_progress ?? true) ? 'translate-x-5' : 'translate-x-0'}`} />
+        </button>
+        <span className="text-sm text-gray-600">
+          {(form.show_progress ?? true) ? 'Progress bar visible to donors' : 'Progress bar hidden from donors'}
+        </span>
       </div>
 
       <div className="flex items-center gap-3">
@@ -227,7 +535,7 @@ export default function CampaignsAdmin({ initialCampaigns, mosqueName }: { initi
     }
   }
 
-  const formInitial = editing
+  const formInitial: CampaignInsertData = editing
     ? {
         name: editing.name,
         merchant_name: editing.merchant_name,
@@ -238,6 +546,17 @@ export default function CampaignsAdmin({ initialCampaigns, mosqueName }: { initi
         redemption_end: editing.redemption_end ?? '',
         image_url: editing.image_url ?? '',
         active: editing.active,
+        campaign_type: editing.campaign_type,
+        mosque_split_pct: editing.mosque_split_pct,
+        merchant_pin: editing.merchant_pin,
+        delivery_threshold_qty: editing.delivery_threshold_qty,
+        packages: editing.packages,
+        weekly_target: editing.weekly_target,
+        denominations: editing.denominations,
+        progress_unit: editing.progress_unit ?? 'amount',
+        show_progress: editing.show_progress ?? true,
+        campaign_target: editing.campaign_target,
+        target_history: editing.target_history,
       }
     : EMPTY_FORM
 
@@ -278,6 +597,7 @@ export default function CampaignsAdmin({ initialCampaigns, mosqueName }: { initi
                   : (data) => handleUpdate((panel as { id: string }).id, data)
                 }
                 onCancel={() => setPanel('closed')}
+                editingCampaignId={typeof panel === 'object' ? (panel as { id: string }).id : undefined}
               />
             </div>
           </div>

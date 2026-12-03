@@ -40,3 +40,23 @@ export async function getEnableZakat(): Promise<boolean> {
   if (stored !== null) return stored === 'true'
   return true
 }
+
+// ARCH-002: annual transaction quota tracking
+export async function incrementTransactionCount(): Promise<number> {
+  const r = await getRedis()
+  if (!r) return 0
+  const year = new Date().getFullYear()
+  return r.incr(`settings:transactions:${year}`)
+}
+
+export async function getTransactionCount(year?: number): Promise<number> {
+  const r = await getRedis()
+  if (!r) return 0
+  const y = year ?? new Date().getFullYear()
+  return (await r.get<number>(`settings:transactions:${y}`)) ?? 0
+}
+
+export async function getAnnualAllocation(): Promise<number> {
+  const stored = await getSetting('annual_allocation')
+  return stored ? parseInt(stored, 10) : 1000
+}
