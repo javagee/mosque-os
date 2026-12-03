@@ -18,26 +18,45 @@ const PROGRESS_UNITS: { value: ProgressUnit; label: string }[] = [
 function TargetAdjuster({
   form,
   set,
+  editingCampaign,
 }: {
   form: CampaignInsertData
   set: (key: keyof CampaignInsertData, value: unknown) => void
+  editingCampaign: Campaign
 }) {
   const [open, setOpen] = useState(false)
   const [newTarget, setNewTarget] = useState('')
   const [reason, setReason] = useState('')
 
+  // Floor = already-raised amount in cents (cannot decrease below this)
+  const alreadyRaisedCents = form.campaign_type === 'tiered'
+    ? (editingCampaign.packages ?? []).reduce((s, p) => s + (p.slots_sponsored ?? 0) * p.amount, 0)
+    : editingCampaign.coupons_sold * editingCampaign.coupon_price
+
+  const newCents = Math.round(parseFloat(newTarget || '0') * 100)
+  const tooLow = newCents > 0 && newCents < alreadyRaisedCents
+
+  // For coupon campaigns, target is expressed as number of vouchers
+  const newCapacity = form.campaign_type !== 'tiered'
+    ? Math.round(newCents / (form.coupon_price || 100))
+    : null
+
+  // Current capacity in cents for display
+  const currentCents = form.campaign_type === 'tiered'
+    ? (form.campaign_target ?? 0)
+    : (form.total_coupons ?? 0) * (form.coupon_price ?? 0)
+
   function apply() {
-    const cents = Math.round(parseFloat(newTarget || '0') * 100)
-    if (cents <= (form.total_coupons ?? 0) * (form.coupon_price ?? 0) && form.campaign_type !== 'tiered') return
+    if (!newCents || tooLow || !reason.trim()) return
     const history = [...(form.target_history ?? []), {
-      target: cents,
+      target: newCents,
       changed_at: new Date().toISOString(),
-      reason: reason.trim() || 'Admin adjustment',
+      reason: reason.trim(),
     }]
     if (form.campaign_type === 'tiered') {
-      set('campaign_target', cents)
+      set('campaign_target', newCents)
     } else {
-      set('total_coupons', Math.round(cents / (form.coupon_price || 100)))
+      set('total_coupons', newCapacity!)
     }
     set('target_history', history)
     setOpen(false); setNewTarget(''); setReason('')
@@ -58,18 +77,35 @@ function TargetAdjuster({
   return (
     <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 space-y-3">
       <p className="text-xs font-semibold text-amber-800">Adjust campaign target</p>
-      <div className="flex gap-2">
-        <div className="flex-1">
-          <label className="text-xs text-gray-500 mb-1 block">{form.campaign_type === 'tiered' ? 'New total target (S$)' : 'New voucher capacity'}</label>
-          <input
-            type="number"
-            value={newTarget}
-            onChange={e => setNewTarget(e.target.value)}
-            placeholder={form.campaign_type === 'tiered' ? '50000' : '200'}
-            className="w-full px-3 py-2 text-sm border border-amber-200 rounded-lg focus:outline-none"
-          />
-        </div>
+
+      <div className="text-xs text-amber-700 space-y-0.5">
+        <p>Current target: <strong>S${(currentCents / 100).toFixed(0)}</strong></p>
+        <p>Already raised: <strong>S${(alreadyRaisedCents / 100).toFixed(0)}</strong> — cannot set target below this</p>
       </div>
+
+      <div>
+        <label className="text-xs text-gray-500 mb-1 block">
+          {form.campaign_type === 'tiered' ? 'New total target (S$)' : 'New total target (S$)'}
+        </label>
+        <input
+          type="number"
+          min={(alreadyRaisedCents / 100).toFixed(0)}
+          step="1"
+          value={newTarget}
+          onChange={e => setNewTarget(e.target.value)}
+          placeholder={form.campaign_type === 'tiered' ? '50000' : '5000'}
+          className={`w-full px-3 py-2 text-sm border rounded-lg focus:outline-none ${tooLow ? 'border-red-400 bg-red-50' : 'border-amber-200'}`}
+        />
+        {tooLow && (
+          <p className="text-xs text-red-600 mt-1 font-semibold">
+            Cannot decrease below already-raised amount (S${(alreadyRaisedCents / 100).toFixed(0)})
+          </p>
+        )}
+        {newCapacity !== null && newCents > 0 && !tooLow && (
+          <p className="text-xs text-amber-700 mt-1">= {newCapacity} vouchers at S${(form.coupon_price / 100).toFixed(2)} each</p>
+        )}
+      </div>
+
       <div>
         <label className="text-xs text-gray-500 mb-1 block">Reason *</label>
         <input
@@ -80,6 +116,7 @@ function TargetAdjuster({
           className="w-full px-3 py-2 text-sm border border-amber-200 rounded-lg focus:outline-none"
         />
       </div>
+
       {form.target_history && form.target_history.length > 0 && (
         <div className="text-xs text-amber-700 space-y-0.5">
           <p className="font-semibold">History:</p>
@@ -88,8 +125,16 @@ function TargetAdjuster({
           ))}
         </div>
       )}
+
       <div className="flex gap-2">
-        <button type="button" onClick={apply} disabled={!newTarget || !reason.trim()} className="px-3 py-1.5 bg-amber-600 text-white text-xs rounded-lg hover:bg-amber-700 disabled:opacity-40 transition-colors">Apply</button>
+        <button
+          type="button"
+          onClick={apply}
+          disabled={!newTarget || !reason.trim() || tooLow}
+          className="px-3 py-1.5 bg-amber-600 text-white text-xs rounded-lg hover:bg-amber-700 disabled:opacity-40 transition-colors"
+        >
+          Apply
+        </button>
         <button type="button" onClick={() => setOpen(false)} className="px-3 py-1.5 text-xs text-gray-500 border border-gray-200 rounded-lg">Cancel</button>
       </div>
     </div>
@@ -221,11 +266,13 @@ function CampaignForm({
   onSave,
   onCancel,
   editingCampaignId,
+  editingCampaign,
 }: {
   initial: CampaignInsertData
   onSave: (data: CampaignInsertData) => Promise<void>
   onCancel: () => void
   editingCampaignId?: string
+  editingCampaign?: Campaign
 }) {
   const [form, setForm] = useState<CampaignInsertData>(initial)
   const [saving, setSaving] = useState(false)
@@ -436,8 +483,8 @@ function CampaignForm({
       )}
 
       {/* SYS-003: target increase with audit trail (edit mode only) */}
-      {editingCampaignId && (
-        <TargetAdjuster form={form} set={set} />
+      {editingCampaignId && editingCampaign && (
+        <TargetAdjuster form={form} set={set} editingCampaign={editingCampaign} />
       )}
 
       {/* SYS-006: show_progress toggle */}
@@ -598,6 +645,7 @@ export default function CampaignsAdmin({ initialCampaigns, mosqueName }: { initi
                 }
                 onCancel={() => setPanel('closed')}
                 editingCampaignId={typeof panel === 'object' ? (panel as { id: string }).id : undefined}
+                editingCampaign={editing ?? undefined}
               />
             </div>
           </div>
