@@ -33,6 +33,7 @@ export default function RamadanAdminConfig({
   const [saved, setSaved] = useState(false)
   const [confirmingNight, setConfirmingNight] = useState<string | null>(null)
   const [slotNight, setSlotNight] = useState('1')
+  const [slotNightTo, setSlotNightTo] = useState('1')
   const [slotAmount, setSlotAmount] = useState('400')
   const [slotQty, setSlotQty] = useState('25')
   const [slotMealType, setSlotMealType] = useState<'IFTAR' | 'SAHUR' | 'GENERAL'>('IFTAR')
@@ -132,21 +133,27 @@ export default function RamadanAdminConfig({
     e.preventDefault()
     setCreatingSlots(true)
     setSlotsCreated(0)
-    const res = await fetch(`/api/admin/ramadan/nights/${slotNight}/slots`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        amount_cents: Math.round(parseFloat(slotAmount) * 100),
-        quantity: parseInt(slotQty),
-        meal_type: slotMealType,
-        meal_civil_date: slotDate,
-      }),
-    })
-    if (res.ok) {
-      const data = await res.json()
-      setSlotsCreated(data.created)
-      router.refresh()
+    const from = parseInt(slotNight)
+    const to = Math.max(from, parseInt(slotNightTo))
+    let total = 0
+    for (let n = from; n <= to; n++) {
+      const res = await fetch(`/api/admin/ramadan/nights/${n}/slots`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          amount_cents: Math.round(parseFloat(slotAmount) * 100),
+          quantity: parseInt(slotQty),
+          meal_type: slotMealType,
+          meal_civil_date: slotDate,
+        }),
+      })
+      if (res.ok) {
+        const data = await res.json()
+        total += data.created ?? 0
+      }
     }
+    setSlotsCreated(total)
+    router.refresh()
     setCreatingSlots(false)
   }
 
@@ -341,13 +348,20 @@ export default function RamadanAdminConfig({
       {/* Create Cash Slots */}
       <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
         <h2 className="font-bold text-[#1A3D2B] mb-1">Create Cash Slots</h2>
-        <p className="text-xs text-gray-400 mb-4">Batch-create fixed-amount slots for a night (e.g. 25 × S$400 Iftar slots).</p>
+        <p className="text-xs text-gray-400 mb-4">Batch-create fixed-amount slots for a night or range of nights (e.g. 25 × S$400 Iftar slots for Nights 1–30).</p>
         <form onSubmit={handleCreateSlots} className="grid grid-cols-2 sm:grid-cols-3 gap-3">
           <div>
-            <label className="block text-xs font-semibold text-gray-500 mb-1">Night (1–30)</label>
-            <select value={slotNight} onChange={e => setSlotNight(e.target.value)}
+            <label className="block text-xs font-semibold text-gray-500 mb-1">Night from</label>
+            <select value={slotNight} onChange={e => { setSlotNight(e.target.value); if (parseInt(e.target.value) > parseInt(slotNightTo)) setSlotNightTo(e.target.value) }}
               className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A3D2B]/20 bg-white">
               {Array.from({ length: 30 }, (_, i) => i + 1).map(n => <option key={n} value={n}>Night {n}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-gray-500 mb-1">Night to</label>
+            <select value={slotNightTo} onChange={e => setSlotNightTo(e.target.value)}
+              className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A3D2B]/20 bg-white">
+              {Array.from({ length: 30 }, (_, i) => i + 1).filter(n => n >= parseInt(slotNight)).map(n => <option key={n} value={n}>Night {n}</option>)}
             </select>
           </div>
           <div>

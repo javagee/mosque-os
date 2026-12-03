@@ -29,9 +29,9 @@ export default async function NightPage({ params }: { params: Promise<{ night: s
   ])
 
   const mosqueName = process.env.NEXT_PUBLIC_MOSQUE_NAME ?? 'Our Mosque'
-  // When slot-based: sum SPONSORED slot amounts; fall back to legacy open-amount raised
+  // Sum SPONSORED slot amounts + any legacy open-amount raised
   const slotRaised = slots.filter(s => s.status === 'SPONSORED').reduce((sum, s) => sum + s.amount, 0)
-  const effectiveRaised = slots.length > 0 ? slotRaised : night.raised
+  const effectiveRaised = slotRaised + (slots.length > 0 ? 0 : night.raised)
   const effectiveStatus = slots.length > 0
     ? (slotRaised >= night.target ? 'sponsored' : slotRaised > 0 ? 'partial' : 'available')
     : night.status

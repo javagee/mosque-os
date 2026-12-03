@@ -274,6 +274,7 @@ export interface Facility {
   name: string
   description?: string
   capacity?: number
+  image_url?: string
   active: boolean
   created_at: string
 }

@@ -14,25 +14,21 @@ function SlotButton({ slot, loading, onSelect }: { slot: RamadanSlot; loading: b
   const isAvail = slot.status === 'AVAILABLE'
   const isHeld = slot.status === 'HELD'
   const isFull = slot.status === 'SPONSORED'
-  const isExpired = isAvail && !!slot.booking_cutoff_at && new Date() >= new Date(slot.booking_cutoff_at)
+  const isSahur = slot.meal_type === 'SAHUR'
   return (
     <button
-      disabled={!isAvail || isExpired || loading}
-      onClick={() => onSelect(slot)}
-      title={
-        isFull && slot.donor_name && !slot.donor_anonymous ? slot.donor_name :
-        isExpired ? 'Booking period closed' :
-        isHeld ? 'Reserved — releases within 15 min' : undefined
-      }
+      disabled={(!isAvail && !isHeld) || loading}
+      onClick={() => isAvail ? onSelect(slot) : undefined}
+      title={isFull && slot.donor_name && !slot.donor_anonymous ? slot.donor_name : isHeld ? 'Reserved — releases within 15 min' : undefined}
       className={`aspect-square rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-all border
         ${isFull ? 'bg-[#1A3D2B] border-[#1A3D2B] text-white' : ''}
         ${isHeld ? 'bg-amber-100 border-amber-300 text-amber-700' : ''}
-        ${isExpired ? 'bg-gray-50 border-gray-100 text-gray-300 cursor-not-allowed' : ''}
-        ${isAvail && !isExpired ? 'bg-white border-gray-200 text-[#1A3D2B] hover:border-[#1A3D2B] hover:bg-emerald-50 cursor-pointer' : ''}
+        ${isAvail && isSahur ? 'bg-blue-50 border-blue-300 text-blue-700 hover:border-blue-500 hover:bg-blue-100 cursor-pointer' : ''}
+        ${isAvail && !isSahur ? 'bg-white border-gray-200 text-[#1A3D2B] hover:border-[#1A3D2B] hover:bg-emerald-50 cursor-pointer' : ''}
       `}
     >
       <span className="text-[9px]">{sgd(slot.amount)}</span>
-      <span>{isFull ? '✓' : isHeld ? '⏱' : isExpired ? '✕' : '+'}</span>
+      <span>{isFull ? '✓' : isHeld ? '⏱' : '+'}</span>
     </button>
   )
 }
@@ -269,10 +265,10 @@ export default function SlotGrid({ slots, night }: { slots: RamadanSlot[]; night
 
       {/* Legend */}
       <div className="flex flex-wrap gap-x-4 gap-y-1 mt-3">
-        <span className="text-[10px] text-gray-400 flex items-center gap-1"><span className="inline-block w-3 h-3 rounded bg-white border border-gray-200" />Available</span>
+        <span className="text-[10px] text-gray-400 flex items-center gap-1"><span className="inline-block w-3 h-3 rounded bg-white border border-gray-200" />Iftar</span>
+        <span className="text-[10px] text-gray-400 flex items-center gap-1"><span className="inline-block w-3 h-3 rounded bg-blue-50 border border-blue-300" />Sahur</span>
         <span className="text-[10px] text-gray-400 flex items-center gap-1"><span className="inline-block w-3 h-3 rounded bg-amber-100 border border-amber-300" />Reserved (15 min)</span>
         <span className="text-[10px] text-gray-400 flex items-center gap-1"><span className="inline-block w-3 h-3 rounded bg-[#1A3D2B]" />Sponsored</span>
-        <span className="text-[10px] text-gray-400 flex items-center gap-1"><span className="inline-block w-3 h-3 rounded bg-gray-50 border border-gray-100" />Closed</span>
       </div>
       <p className="text-xs text-gray-400 mt-1.5">Select an available slot to sponsor. Each slot is held for 15 minutes while you complete payment.</p>
     </div>

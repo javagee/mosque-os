@@ -275,13 +275,15 @@ export async function verifySlot(year: number, slotId: string, receiptRef?: stri
   const r = await getRedis()
   if (r) {
     const slot = await r.get<RamadanSlot>(slotKey(year, slotId))
-    if (!slot || slot.status !== 'CLAIMED_PENDING') return null
+    const bookableStatuses = ['CLAIMED_PENDING', 'HELD', 'AVAILABLE']
+    if (!slot || !bookableStatuses.includes(slot.status)) return null
     const updated: RamadanSlot = { ...slot, status: 'SPONSORED', sponsored_at: new Date().toISOString(), receipt_ref: receiptRef }
     await r.set(slotKey(year, slotId), updated)
     return updated
   }
   const slot = memSlots.get(`${year}:${slotId}`)
-  if (!slot || slot.status !== 'CLAIMED_PENDING') return null
+  const bookableStatuses = ['CLAIMED_PENDING', 'HELD', 'AVAILABLE']
+  if (!slot || !bookableStatuses.includes(slot.status)) return null
   const updated: RamadanSlot = { ...slot, status: 'SPONSORED', sponsored_at: new Date().toISOString(), receipt_ref: receiptRef }
   memSlots.set(`${year}:${slotId}`, updated)
   return updated

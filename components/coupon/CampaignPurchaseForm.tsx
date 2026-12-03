@@ -66,7 +66,7 @@ export default function CampaignPurchaseForm({ campaign }: { campaign: Campaign 
           </Button>
 
           <p className="text-xs text-center text-gray-400">
-            Secured by Stripe · Digital coupons sent to your email
+            PayNow · Zero platform fees · E-coupon emailed after verification
           </p>
         </>
       )}

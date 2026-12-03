@@ -92,6 +92,11 @@ export default function CouponDisplay({
                 {formatCurrency(campaign.coupon_price, campaign.currency)}
               </p>
               <p className="text-xs text-green-300 font-semibold tracking-widest mt-0.5">PER COUPON</p>
+              {!isRedeemed && !isExpired && (
+                <div className="mt-3 border border-[#C9A84C]/60 rounded-lg px-5 py-1">
+                  <p className="text-[#C9A84C] font-bold tracking-[0.25em] text-sm">REDEMPTION</p>
+                </div>
+              )}
             </div>
           )}
         </div>

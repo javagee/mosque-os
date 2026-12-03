@@ -14,8 +14,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slo
 
   const slot = await getRamadanSlot(year, slotId)
   if (!slot) return NextResponse.json({ error: 'Slot not found' }, { status: 404 })
-  if (slot.status !== 'CLAIMED_PENDING') {
-    return NextResponse.json({ error: `Cannot verify slot with status ${slot.status}` }, { status: 409 })
+  if (slot.status === 'SPONSORED') {
+    return NextResponse.json({ error: 'Slot is already sponsored' }, { status: 409 })
   }
 
   // Delegate to the shared order verify endpoint which handles slot update + email

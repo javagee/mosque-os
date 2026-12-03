@@ -1,9 +1,13 @@
 import DonationForm from '@/components/donation/DonationForm'
 import Link from 'next/link'
 import Nav from '@/components/layout/Nav'
+import { getEnableZakat } from '@/lib/settings-store'
 
-export default function DonatePage() {
+export const dynamic = 'force-dynamic'
+
+export default async function DonatePage() {
   const mosqueName = process.env.NEXT_PUBLIC_MOSQUE_NAME ?? 'Our Mosque'
+  const enableZakat = await getEnableZakat()
   return (
     <main className="min-h-screen bg-[#F7F6F2]">
       <Nav mosqueName={mosqueName} />
@@ -33,7 +37,7 @@ export default function DonatePage() {
 
       {/* Form */}
       <div className="max-w-lg mx-auto px-6 -mt-4 pb-16">
-        <DonationForm />
+        <DonationForm enableZakat={enableZakat} />
       </div>
     </main>
   )

@@ -39,7 +39,7 @@ export default function AdminOrderVerify({ order }: { order: Order }) {
               ? 'Ramadan Sponsorship'
               : order.campaign_id?.startsWith('qurbani:')
               ? 'Qurbani Order'
-              : `${order.quantity} coupon${order.quantity > 1 ? 's' : ''}`}
+              : `${order.quantity} e-coupon${order.quantity > 1 ? 's' : ''}`}
           </span>
         </div>
         <p className="text-sm text-gray-700">

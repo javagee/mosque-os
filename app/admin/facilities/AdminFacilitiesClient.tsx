@@ -14,7 +14,7 @@ const STATUS_STYLES: Record<string, string> = {
 }
 
 function CreateFacilityForm({ onCreated }: { onCreated: (f: Facility) => void }) {
-  const [form, setForm] = useState({ name: '', description: '', capacity: '' })
+  const [form, setForm] = useState({ name: '', description: '', capacity: '', image_url: '' })
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
@@ -23,18 +23,24 @@ function CreateFacilityForm({ onCreated }: { onCreated: (f: Facility) => void })
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
+    if (!form.name.trim()) { setError('Name is required'); return }
     setLoading(true)
     setError('')
     try {
       const res = await fetch('/api/admin/facilities', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...form, capacity: form.capacity ? Number(form.capacity) : undefined }),
+        body: JSON.stringify({
+          name: form.name,
+          description: form.description,
+          capacity: form.capacity ? Number(form.capacity) : undefined,
+          image_url: form.image_url || undefined,
+        }),
       })
       const data = await res.json()
       if (!res.ok) { setError(data.error ?? 'Failed'); return }
       onCreated(data)
-      setForm({ name: '', description: '', capacity: '' })
+      setForm({ name: '', description: '', capacity: '', image_url: '' })
     } catch {
       setError('Network error')
     } finally {
@@ -48,7 +54,7 @@ function CreateFacilityForm({ onCreated }: { onCreated: (f: Facility) => void })
       <div className="grid grid-cols-2 gap-4">
         <div>
           <label className="block text-xs font-semibold text-gray-600 mb-1.5">Name *</label>
-          <input required value={form.name} onChange={set('name')}
+          <input value={form.name} onChange={set('name')}
             className="w-full px-3 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-[#1A3D2B]"
             placeholder="Prayer Hall" />
         </div>
@@ -63,6 +69,13 @@ function CreateFacilityForm({ onCreated }: { onCreated: (f: Facility) => void })
           <input value={form.description} onChange={set('description')}
             className="w-full px-3 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-[#1A3D2B]"
             placeholder="Brief description" />
+        </div>
+        <div className="col-span-2">
+          <label className="block text-xs font-semibold text-gray-600 mb-1.5">Image URL</label>
+          <input type="url" value={form.image_url} onChange={set('image_url')}
+            className="w-full px-3 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-[#1A3D2B]"
+            placeholder="https://..." />
+          <p className="text-xs text-gray-400 mt-1">Paste a public image URL (Cloudinary, Imgur, etc.)</p>
         </div>
       </div>
       {error && <p className="text-sm text-red-600">{error}</p>}

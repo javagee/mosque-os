@@ -255,6 +255,7 @@ const EMPTY_FORM: CampaignInsertData = {
   active: true,
   show_progress: true,
   progress_unit: 'amount',
+  mosque_split_pct: 100,
 }
 
 function fmt(cents: number) {
@@ -368,7 +369,11 @@ function CampaignForm({
           </div>
           {form.coupon_price > 0 && (
             <p className="text-xs text-gray-400 mt-1">
-              Mosque: {fmt(Math.floor(form.coupon_price / 2))} · Merchant: {fmt(form.coupon_price - Math.floor(form.coupon_price / 2))}
+              {(() => {
+                const pct = form.mosque_split_pct ?? 100
+                const mosque = Math.floor(form.coupon_price * pct / 100)
+                return `Mosque: ${fmt(mosque)} · Merchant: ${fmt(form.coupon_price - mosque)}`
+              })()}
             </p>
           )}
         </div>
@@ -403,6 +408,25 @@ function CampaignForm({
           placeholder="https://..."
           className="w-full px-3 py-2.5 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#1A3D2B]/30 focus:border-[#1A3D2B]"
         />
+        <p className="text-xs text-gray-400 mt-1">Paste a public image URL (e.g. from Cloudinary, Imgur, or any CDN)</p>
+      </div>
+
+      {/* Mosque revenue split */}
+      <div>
+        <label className="block text-xs font-semibold text-gray-500 mb-1.5">Mosque revenue split (%)</label>
+        <div className="flex items-center gap-3">
+          <input
+            type="number"
+            min="0"
+            max="100"
+            step="1"
+            value={form.mosque_split_pct ?? 100}
+            onChange={e => set('mosque_split_pct', Math.min(100, Math.max(0, parseInt(e.target.value || '100', 10))))}
+            className="w-24 px-3 py-2.5 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#1A3D2B]/30 focus:border-[#1A3D2B]"
+          />
+          <span className="text-sm text-gray-500">% goes to mosque · rest to merchant at settlement</span>
+        </div>
+        <p className="text-xs text-gray-400 mt-1">Default 100% — mosque receives full payment, settles with merchant separately</p>
       </div>
 
       {/* ARCH-001: progress unit */}

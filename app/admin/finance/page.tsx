@@ -143,7 +143,7 @@ export default async function FinancePage() {
     { label: 'Total Fundraising',  value: SGD(totalFundraising), sub: 'Donations + Coupon sales', accent: false },
     { label: 'Direct Donations',   value: SGD(directDonations),  sub: `${donors.length} donors`,  accent: false },
     { label: 'Coupon Sales',       value: SGD(couponSales),      sub: `${verifiedOrders.length} orders verified`, accent: false },
-    { label: 'Mosque Received',    value: SGD(collected),        sub: '50% of all coupon sales',  accent: false },
+    { label: 'Mosque Received',    value: SGD(collected),        sub: 'Mosque share of coupon sales',  accent: false },
     { label: 'Pending Settlement', value: SGD(pending),          sub: 'Merchant payouts pending', accent: true  },
   ]
 
