@@ -37,6 +37,12 @@ export interface CampaignInsertData {
   redemption_end?: string
   image_url?: string
   active: boolean
+  campaign_type?: import('@/types').CampaignType
+  mosque_split_pct?: number
+  merchant_pin?: string
+  delivery_threshold_qty?: number
+  packages?: import('@/types').CampaignPackage[]
+  weekly_target?: number
 }
 
 export interface DbProvider {

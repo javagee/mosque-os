@@ -65,6 +65,13 @@ export const PRESET_AMOUNTS = [5, 10, 25, 50, 100, 250]
 
 export type CouponStatus = 'active' | 'redeemed' | 'expired'
 
+export type CampaignType = 'coupon' | 'product' | 'tiered' | 'recurring_weekly'
+
+export interface CampaignPackage {
+  label: string
+  amount: number  // in cents
+}
+
 export interface Campaign {
   id: string
   name: string
@@ -80,6 +87,13 @@ export interface Campaign {
   terms?: string[]
   active: boolean
   created_at: string
+  // Extended fields
+  campaign_type?: CampaignType         // default: 'coupon'
+  mosque_split_pct?: number            // 0–100; default 50
+  merchant_pin?: string                // per-campaign merchant portal PIN
+  delivery_threshold_qty?: number      // product: free delivery at or above this qty
+  packages?: CampaignPackage[]         // tiered: selectable donation packages
+  weekly_target?: number               // recurring_weekly: target in cents per week
 }
 
 // ── Order types (PayNow flow) ─────────────────────────────────────────────────
@@ -106,6 +120,10 @@ export interface Order {
   verified_at?: string     // when admin confirmed payment received
   merchant_settled?: boolean
   merchant_settled_at?: string
+  // Extended fields
+  delivery_address?: string    // product campaigns
+  package_label?: string       // tiered campaigns
+  week_key?: string            // recurring_weekly campaigns (YYYY-Www)
 }
 
 // ── Ramadan Sadaqah Board types ───────────────────────────────────────────────

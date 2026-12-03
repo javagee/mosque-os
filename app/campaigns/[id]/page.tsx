@@ -3,6 +3,7 @@ import Image from 'next/image'
 import { notFound } from 'next/navigation'
 import { db } from '@/lib/db'
 import CampaignPurchaseForm from '@/components/coupon/CampaignPurchaseForm'
+import WeeklyProgress from './WeeklyProgress'
 
 export const dynamic = 'force-dynamic'
 
@@ -103,9 +104,19 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
           </div>
         )}
 
+        {/* Weekly progress for recurring campaigns */}
+        {campaign.campaign_type === 'recurring_weekly' && (
+          <WeeklyProgress campaignId={id} />
+        )}
+
         {/* Purchase form */}
         <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 mb-4">
-          <h2 className="font-700 text-gray-800 mb-4">Buy a fundraising coupon</h2>
+          <h2 className="font-700 text-gray-800 mb-4">
+            {campaign.campaign_type === 'tiered' ? 'Choose your package' :
+             campaign.campaign_type === 'product' ? 'Place your order' :
+             campaign.campaign_type === 'recurring_weekly' ? 'Sponsor this Friday' :
+             'Buy a fundraising coupon'}
+          </h2>
           <CampaignPurchaseForm campaign={campaign} />
         </div>
 

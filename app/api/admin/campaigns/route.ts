@@ -24,6 +24,12 @@ export async function POST(req: NextRequest) {
       redemption_end: body.redemption_end || undefined,
       image_url: body.image_url?.trim() || undefined,
       active: body.active ?? true,
+      campaign_type: body.campaign_type || undefined,
+      mosque_split_pct: body.mosque_split_pct !== undefined ? Number(body.mosque_split_pct) : undefined,
+      merchant_pin: body.merchant_pin?.trim() || undefined,
+      delivery_threshold_qty: body.delivery_threshold_qty ? Number(body.delivery_threshold_qty) : undefined,
+      packages: body.packages || undefined,
+      weekly_target: body.weekly_target ? Number(body.weekly_target) : undefined,
     })
     return NextResponse.json(campaign, { status: 201 })
   } catch (e) {

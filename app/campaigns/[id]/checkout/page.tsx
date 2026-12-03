@@ -27,7 +27,9 @@ export default function CheckoutPage() {
   const [quantity, setQuantity] = useState(initialQty)
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
-  const [errors, setErrors] = useState<{ name?: string; email?: string }>({})
+  const [deliveryAddress, setDeliveryAddress] = useState('')
+  const [selectedPackage, setSelectedPackage] = useState('')
+  const [errors, setErrors] = useState<{ name?: string; email?: string; delivery?: string; package?: string }>({})
   const nameRef = useRef<HTMLInputElement>(null)
   const emailRef = useRef<HTMLInputElement>(null)
 
@@ -42,6 +44,8 @@ export default function CheckoutPage() {
     const e: typeof errors = {}
     if (!name.trim()) e.name = 'Please enter your name'
     if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) e.email = 'Please enter a valid email'
+    if (campaign?.campaign_type === 'product' && !deliveryAddress.trim()) e.delivery = 'Please enter a delivery address'
+    if (campaign?.campaign_type === 'tiered' && !selectedPackage) e.package = 'Please select a package'
     setErrors(e)
     if (Object.keys(e).length > 0) {
       const firstRef = e.name ? nameRef : emailRef
@@ -55,10 +59,13 @@ export default function CheckoutPage() {
     if (!validate() || !campaign) return
     setSubmitting(true)
     try {
+      const body: Record<string, unknown> = { campaign_id: id, quantity, buyer_name: name, buyer_email: email }
+      if (campaign.campaign_type === 'product' && deliveryAddress) body.delivery_address = deliveryAddress
+      if (campaign.campaign_type === 'tiered' && selectedPackage) body.package_label = selectedPackage
       const res = await fetch('/api/orders', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ campaign_id: id, quantity, buyer_name: name, buyer_email: email }),
+        body: JSON.stringify(body),
       })
       const { reference, error } = await res.json()
       if (error) { alert(error); setSubmitting(false); return }
@@ -85,10 +92,15 @@ export default function CheckoutPage() {
     )
   }
 
-  const total = campaign.coupon_price * quantity
+  const isProduct = campaign.campaign_type === 'product'
+  const isTiered = campaign.campaign_type === 'tiered'
+  const selectedPkg = isTiered ? campaign.packages?.find(p => p.label === selectedPackage) : null
+  const unitPrice = selectedPkg ? selectedPkg.amount : campaign.coupon_price
+  const total = unitPrice * (isTiered ? 1 : quantity)
   const soldOut = campaign.total_coupons != null && campaign.coupons_sold >= campaign.total_coupons
   const remaining = campaign.total_coupons ? campaign.total_coupons - campaign.coupons_sold : null
   const maxQty = remaining ? Math.min(remaining, 10) : 10
+  const freeDelivery = isProduct && campaign.delivery_threshold_qty != null && quantity >= campaign.delivery_threshold_qty
 
   return (
     <div className="min-h-screen bg-[#F7F6F2]">
@@ -129,8 +141,29 @@ export default function CheckoutPage() {
             </div>
           </div>
 
-          {/* Quantity */}
-          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
+          {/* Tiered package selector */}
+          {isTiered && campaign.packages && (
+            <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
+              <label className="text-xs font-semibold text-gray-500 mb-3 block">Select a package</label>
+              <div className="space-y-2">
+                {campaign.packages.map(pkg => (
+                  <button
+                    key={pkg.label}
+                    type="button"
+                    onClick={() => { setSelectedPackage(pkg.label); setErrors(p => ({ ...p, package: undefined })) }}
+                    className={`w-full flex items-center justify-between px-4 py-3 rounded-xl border text-left transition-all ${selectedPackage === pkg.label ? 'border-[#1A3D2B] bg-[#F0F7F3]' : 'border-gray-200 hover:border-gray-300'}`}
+                  >
+                    <span className="font-semibold text-sm text-gray-800">{pkg.label}</span>
+                    <span className="font-bold text-[#1A3D2B]">{formatCurrency(pkg.amount, campaign.currency)}</span>
+                  </button>
+                ))}
+              </div>
+              {errors.package && <p className="text-xs text-red-500 mt-2">{errors.package}</p>}
+            </div>
+          )}
+
+          {/* Quantity (hidden for tiered) */}
+          {!isTiered && <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
             <label className="text-xs font-semibold text-gray-500 mb-3 block">Number of coupons</label>
             <div className="flex items-center gap-4">
               <button
@@ -155,7 +188,12 @@ export default function CheckoutPage() {
             {remaining && remaining <= 20 && (
               <p className="text-xs text-amber-600 mt-3 font-semibold">Only {remaining} coupons left</p>
             )}
-          </div>
+            {isProduct && campaign.delivery_threshold_qty && (
+              <p className="text-xs text-emerald-600 mt-2 font-semibold">
+                {freeDelivery ? '✓ Free delivery included' : `Free delivery for ${campaign.delivery_threshold_qty}+ boxes`}
+              </p>
+            )}
+          </div>}
 
           {/* Buyer info */}
           <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 space-y-4">
@@ -186,12 +224,29 @@ export default function CheckoutPage() {
               {errors.email && <p className="text-xs text-red-500 mt-1">{errors.email}</p>}
               <p className="text-xs text-gray-400 mt-1.5">Your digital coupons will be sent here</p>
             </div>
+
+            {isProduct && (
+              <div>
+                <label className="text-xs font-semibold text-gray-500 mb-1.5 block">Delivery address</label>
+                <textarea
+                  value={deliveryAddress}
+                  onChange={e => { setDeliveryAddress(e.target.value); setErrors(p => ({ ...p, delivery: undefined })) }}
+                  placeholder="Block / Street / Unit / Postal code"
+                  rows={3}
+                  className={`w-full text-sm px-4 py-3 rounded-xl border focus:outline-none focus:border-[#1A3D2B] bg-[#FAFAFA] transition-colors resize-none ${errors.delivery ? 'border-red-400' : 'border-gray-200'}`}
+                />
+                {errors.delivery && <p className="text-xs text-red-500 mt-1">{errors.delivery}</p>}
+                {freeDelivery && <p className="text-xs text-emerald-600 mt-1 font-semibold">✓ Free delivery for your order</p>}
+              </div>
+            )}
           </div>
 
           {/* Order summary */}
           <div className="bg-[#1A3D2B] rounded-2xl p-5 text-white">
             <div className="flex justify-between text-sm mb-2">
-              <span className="text-green-300/70">{quantity} × {formatCurrency(campaign.coupon_price, campaign.currency)}</span>
+              <span className="text-green-300/70">
+                {isTiered && selectedPkg ? selectedPkg.label : `${quantity} × ${formatCurrency(unitPrice, campaign.currency)}`}
+              </span>
               <span>{formatCurrency(total, campaign.currency)}</span>
             </div>
             <div className="flex justify-between font-bold text-lg border-t border-white/10 pt-3 mt-3">
