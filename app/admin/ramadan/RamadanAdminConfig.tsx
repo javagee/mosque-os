@@ -29,13 +29,14 @@ export default function RamadanAdminConfig({
   const [config, setConfig] = useState(initialConfig)
   const [defaultTargetStr, setDefaultTargetStr] = useState(String(initialConfig.default_target / 100))
   const [hijriMonth, setHijriMonth] = useState(initialConfig.hijri_month ?? '')
+  const [firstDay, setFirstDay] = useState(initialConfig.first_day_of_ramadan ?? '')
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
   const [confirmingNight, setConfirmingNight] = useState<string | null>(null)
   const [slotNight, setSlotNight] = useState('1')
   const [slotNightTo, setSlotNightTo] = useState('1')
-  const [slotAmount, setSlotAmount] = useState('400')
-  const [slotQty, setSlotQty] = useState('25')
+  const [slotDenominations, setSlotDenominations] = useState<{ amount: string; qty: string }[]>([{ amount: '400', qty: '25' }])
+  const [slotApplyAll, setSlotApplyAll] = useState(false)
   const [slotMealType, setSlotMealType] = useState<'IFTAR' | 'SAHUR' | 'GENERAL'>('IFTAR')
   const [slotDate, setSlotDate] = useState('')
   const [creatingSlots, setCreatingSlots] = useState(false)
@@ -105,6 +106,7 @@ export default function RamadanAdminConfig({
       ...config,
       default_target: Math.round(parseFloat(defaultTargetStr || '100') * 100),
       hijri_month: hijriMonth.trim() || undefined,
+      first_day_of_ramadan: firstDay.trim() || undefined,
     }
     await fetch('/api/admin/ramadan/config', {
       method: 'POST',
@@ -133,23 +135,31 @@ export default function RamadanAdminConfig({
     e.preventDefault()
     setCreatingSlots(true)
     setSlotsCreated(0)
-    const from = parseInt(slotNight)
-    const to = Math.max(from, parseInt(slotNightTo))
+    const nightList = slotApplyAll
+      ? Array.from({ length: 30 }, (_, i) => i + 1)
+      : Array.from(
+          { length: Math.max(1, parseInt(slotNightTo) - parseInt(slotNight) + 1) },
+          (_, i) => parseInt(slotNight) + i
+        )
     let total = 0
-    for (let n = from; n <= to; n++) {
-      const res = await fetch(`/api/admin/ramadan/nights/${n}/slots`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          amount_cents: Math.round(parseFloat(slotAmount) * 100),
-          quantity: parseInt(slotQty),
-          meal_type: slotMealType,
-          meal_civil_date: slotDate,
-        }),
-      })
-      if (res.ok) {
-        const data = await res.json()
-        total += data.created ?? 0
+    for (const n of nightList) {
+      let civilDate = slotDate
+      if (slotApplyAll && firstDay) {
+        const d = new Date(firstDay + 'T00:00:00')
+        d.setDate(d.getDate() + (n - 1))
+        civilDate = d.toISOString().slice(0, 10)
+      }
+      if (!civilDate) continue
+      for (const denom of slotDenominations) {
+        const amount_cents = Math.round(parseFloat(denom.amount || '0') * 100)
+        const qty = parseInt(denom.qty || '0')
+        if (!amount_cents || !qty) continue
+        const res = await fetch(`/api/admin/ramadan/nights/${n}/slots`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ amount_cents, quantity: qty, meal_type: slotMealType, meal_civil_date: civilDate }),
+        })
+        if (res.ok) { const data = await res.json(); total += data.created ?? 0 }
       }
     }
     setSlotsCreated(total)
@@ -172,8 +182,37 @@ export default function RamadanAdminConfig({
     return slots.length > 0 && computeGap(n, slots) > 0
   })
 
+  // Denomination totals for the slot creation form
+  const denomTotal = slotDenominations.reduce((sum, d) => {
+    const a = Math.round(parseFloat(d.amount || '0') * 100)
+    const q = parseInt(d.qty || '0') || 0
+    return sum + (isNaN(a) ? 0 : a * q)
+  }, 0)
+  const totalSlotsPerNight = slotDenominations.reduce((sum, d) => sum + (parseInt(d.qty || '0') || 0), 0)
+
   return (
     <div className="space-y-6">
+      {/* Requires Attention */}
+      {(pendingSlots.length > 0 || gapNights.length > 0) && (
+        <div className="bg-amber-50 border border-amber-200 rounded-2xl p-5">
+          <h2 className="font-bold text-amber-800 text-sm mb-3">Requires Attention</h2>
+          <div className="space-y-2">
+            {pendingSlots.length > 0 && (
+              <div className="flex items-center justify-between bg-white rounded-xl px-4 py-3">
+                <span className="text-sm text-gray-700">Payments awaiting verification</span>
+                <span className="text-xl font-bold text-amber-600">{pendingSlots.length}</span>
+              </div>
+            )}
+            {gapNights.length > 0 && (
+              <div className="flex items-center justify-between bg-white rounded-xl px-4 py-3">
+                <span className="text-sm text-gray-700">Nights below fundraising target</span>
+                <span className="text-xl font-bold text-red-600">{gapNights.length}</span>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Config card */}
       <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
         <h2 className="font-bold text-[#1A3D2B] mb-4">Board Settings</h2>
@@ -204,6 +243,31 @@ export default function RamadanAdminConfig({
                 onChange={e => setDefaultTargetStr(e.target.value)}
                 className="w-full pl-9 pr-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A3D2B]/20"
               />
+            </div>
+          </div>
+
+          {/* First day of Ramadan */}
+          <div>
+            <label className="block text-xs font-semibold text-gray-500 mb-1">First day of Ramadan <span className="font-normal text-gray-400">(civil date)</span></label>
+            <input
+              type="date"
+              value={firstDay}
+              onChange={e => setFirstDay(e.target.value)}
+              className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A3D2B]/20"
+            />
+            <p className="text-xs text-gray-400 mt-1">Used to auto-compute dates when applying slots to all 30 nights.</p>
+          </div>
+
+          {/* 30-day total */}
+          <div className="flex items-center gap-6 p-3 bg-gray-50 rounded-xl">
+            <div>
+              <p className="text-xs text-gray-400">Daily target</p>
+              <p className="text-lg font-bold text-[#1A3D2B]">{sgd(Math.round(parseFloat(defaultTargetStr || '0') * 100))}</p>
+            </div>
+            <div className="text-gray-300 text-xl">×30</div>
+            <div>
+              <p className="text-xs text-gray-400">30-day target</p>
+              <p className="text-lg font-bold text-[#1A3D2B]">{sgd(Math.round(parseFloat(defaultTargetStr || '0') * 100) * 30)}</p>
             </div>
           </div>
 
@@ -311,7 +375,7 @@ export default function RamadanAdminConfig({
         </div>
       )}
 
-      {/* Funding gap alert — prominent red review prompt (spec §6.2) */}
+      {/* Funding gap alert */}
       {gapNights.length > 0 && (
         <div className="bg-red-50 border-2 border-red-400 rounded-2xl p-5">
           <div className="flex items-start gap-3">
@@ -348,52 +412,146 @@ export default function RamadanAdminConfig({
       {/* Create Cash Slots */}
       <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
         <h2 className="font-bold text-[#1A3D2B] mb-1">Create Cash Slots</h2>
-        <p className="text-xs text-gray-400 mb-4">Batch-create fixed-amount slots for a night or range of nights (e.g. 25 × S$400 Iftar slots for Nights 1–30).</p>
-        <form onSubmit={handleCreateSlots} className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+        <p className="text-xs text-gray-400 mb-4">Batch-create fixed-amount slots with multiple denominations per night.</p>
+        <form onSubmit={handleCreateSlots} className="space-y-4">
+          {/* Apply to */}
           <div>
-            <label className="block text-xs font-semibold text-gray-500 mb-1">Night from</label>
-            <select value={slotNight} onChange={e => { setSlotNight(e.target.value); if (parseInt(e.target.value) > parseInt(slotNightTo)) setSlotNightTo(e.target.value) }}
-              className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A3D2B]/20 bg-white">
-              {Array.from({ length: 30 }, (_, i) => i + 1).map(n => <option key={n} value={n}>Night {n}</option>)}
-            </select>
+            <label className="block text-xs font-semibold text-gray-500 mb-2">Apply to</label>
+            <div className="flex gap-2">
+              <button type="button" onClick={() => setSlotApplyAll(true)}
+                className={`px-4 py-2 rounded-xl text-sm font-semibold border transition-colors ${slotApplyAll ? 'bg-[#1A3D2B] text-white border-[#1A3D2B]' : 'border-gray-200 text-gray-600 hover:border-[#1A3D2B]'}`}>
+                All 30 nights
+              </button>
+              <button type="button" onClick={() => setSlotApplyAll(false)}
+                className={`px-4 py-2 rounded-xl text-sm font-semibold border transition-colors ${!slotApplyAll ? 'bg-[#1A3D2B] text-white border-[#1A3D2B]' : 'border-gray-200 text-gray-600 hover:border-[#1A3D2B]'}`}>
+                Night range
+              </button>
+            </div>
+            {slotApplyAll && !firstDay && (
+              <p className="text-xs text-amber-600 mt-1.5">Set &quot;First day of Ramadan&quot; in Board Settings above to auto-compute dates for all 30 nights.</p>
+            )}
           </div>
+
+          {/* Night range selector */}
+          {!slotApplyAll && (
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-gray-500 mb-1">Night from</label>
+                <select value={slotNight} onChange={e => { setSlotNight(e.target.value); if (parseInt(e.target.value) > parseInt(slotNightTo)) setSlotNightTo(e.target.value) }}
+                  className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A3D2B]/20 bg-white">
+                  {Array.from({ length: 30 }, (_, i) => i + 1).map(n => <option key={n} value={n}>Night {n}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-gray-500 mb-1">Night to</label>
+                <select value={slotNightTo} onChange={e => setSlotNightTo(e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A3D2B]/20 bg-white">
+                  {Array.from({ length: 30 }, (_, i) => i + 1).filter(n => n >= parseInt(slotNight)).map(n => <option key={n} value={n}>Night {n}</option>)}
+                </select>
+              </div>
+            </div>
+          )}
+
+          {/* Meal type + civil date */}
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-gray-500 mb-1">Meal type</label>
+              <select value={slotMealType} onChange={e => setSlotMealType(e.target.value as 'IFTAR' | 'SAHUR' | 'GENERAL')}
+                className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A3D2B]/20">
+                <option value="IFTAR">Iftar (4 PM cutoff)</option>
+                <option value="SAHUR">Sahur (D-3 cutoff)</option>
+                <option value="GENERAL">General</option>
+              </select>
+            </div>
+            {!slotApplyAll ? (
+              <div>
+                <label className="block text-xs font-semibold text-gray-500 mb-1">Civil date (YYYY-MM-DD)</label>
+                <input type="date" value={slotDate} onChange={e => setSlotDate(e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A3D2B]/20" required />
+              </div>
+            ) : firstDay ? (
+              <div>
+                <label className="block text-xs font-semibold text-gray-500 mb-1">Night 1 date</label>
+                <p className="px-3 py-2 text-sm text-gray-600 bg-gray-50 rounded-xl">{firstDay} (auto)</p>
+              </div>
+            ) : null}
+          </div>
+
+          {/* Denomination rows */}
           <div>
-            <label className="block text-xs font-semibold text-gray-500 mb-1">Night to</label>
-            <select value={slotNightTo} onChange={e => setSlotNightTo(e.target.value)}
-              className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A3D2B]/20 bg-white">
-              {Array.from({ length: 30 }, (_, i) => i + 1).filter(n => n >= parseInt(slotNight)).map(n => <option key={n} value={n}>Night {n}</option>)}
-            </select>
+            <label className="block text-xs font-semibold text-gray-500 mb-2">Denominations</label>
+            <div className="space-y-2">
+              <div className="grid grid-cols-[1fr_1fr_80px_24px] gap-2 px-1">
+                <span className="text-xs text-gray-400">Amount (S$)</span>
+                <span className="text-xs text-gray-400">Quantity</span>
+                <span className="text-xs text-gray-400">Subtotal</span>
+                <span />
+              </div>
+              {slotDenominations.map((d, i) => {
+                const a = Math.round(parseFloat(d.amount || '0') * 100)
+                const q = parseInt(d.qty || '0') || 0
+                const sub = isNaN(a) ? 0 : a * q
+                return (
+                  <div key={i} className="grid grid-cols-[1fr_1fr_80px_24px] gap-2 items-center">
+                    <input type="number" min="1" value={d.amount}
+                      onChange={e => setSlotDenominations(prev => prev.map((r, j) => j === i ? { ...r, amount: e.target.value } : r))}
+                      className="px-3 py-2 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A3D2B]/20" />
+                    <input type="number" min="1" max="100" value={d.qty}
+                      onChange={e => setSlotDenominations(prev => prev.map((r, j) => j === i ? { ...r, qty: e.target.value } : r))}
+                      className="px-3 py-2 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A3D2B]/20" />
+                    <span className="text-sm text-gray-600 whitespace-nowrap">{sgd(sub)}</span>
+                    <button type="button" onClick={() => setSlotDenominations(prev => prev.filter((_, j) => j !== i))}
+                      className="text-red-400 hover:text-red-600 text-sm font-bold leading-none">✕</button>
+                  </div>
+                )
+              })}
+              <button type="button"
+                onClick={() => setSlotDenominations(prev => [...prev, { amount: '', qty: '' }])}
+                className="w-full py-2 border border-dashed border-gray-300 rounded-xl text-sm text-gray-400 hover:border-[#1A3D2B] hover:text-[#1A3D2B] transition-colors">
+                + Add denomination
+              </button>
+            </div>
+
+            {/* Summary */}
+            {denomTotal > 0 && (
+              <div className="mt-3 p-3 bg-gray-50 rounded-xl space-y-1.5">
+                <div className="flex justify-between text-sm">
+                  <span className="text-gray-500">Daily slot value</span>
+                  <span className="font-semibold">{sgd(denomTotal)}</span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-gray-500">Slots per night</span>
+                  <span className="font-semibold">{totalSlotsPerNight}</span>
+                </div>
+                {slotApplyAll && (
+                  <>
+                    <div className="flex justify-between text-sm">
+                      <span className="text-gray-500">Total slots (30 nights)</span>
+                      <span className="font-semibold">{totalSlotsPerNight * 30}</span>
+                    </div>
+                    <div className="flex justify-between text-sm">
+                      <span className="text-gray-500">Total fundraising value</span>
+                      <span className="font-semibold">{sgd(denomTotal * 30)}</span>
+                    </div>
+                  </>
+                )}
+                <div className="pt-1 border-t border-gray-200">
+                  {denomTotal === config.default_target ? (
+                    <span className="text-xs text-emerald-600 font-semibold">✓ Matches daily target ({sgd(config.default_target)})</span>
+                  ) : (
+                    <span className="text-xs text-amber-600 font-semibold">
+                      ⚠ {sgd(Math.abs(denomTotal - config.default_target))} {denomTotal > config.default_target ? 'over' : 'under'} daily target ({sgd(config.default_target)})
+                    </span>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
-          <div>
-            <label className="block text-xs font-semibold text-gray-500 mb-1">Amount per slot (S$)</label>
-            <input type="number" min="1" value={slotAmount} onChange={e => setSlotAmount(e.target.value)}
-              className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A3D2B]/20" />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-gray-500 mb-1">Quantity</label>
-            <input type="number" min="1" max="100" value={slotQty} onChange={e => setSlotQty(e.target.value)}
-              className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A3D2B]/20" />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-gray-500 mb-1">Meal type</label>
-            <select value={slotMealType} onChange={e => setSlotMealType(e.target.value as 'IFTAR' | 'SAHUR' | 'GENERAL')}
-              className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A3D2B]/20">
-              <option value="IFTAR">Iftar (4 PM cutoff)</option>
-              <option value="SAHUR">Sahur (D-3 cutoff)</option>
-              <option value="GENERAL">General</option>
-            </select>
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-gray-500 mb-1">Civil date (YYYY-MM-DD)</label>
-            <input type="date" value={slotDate} onChange={e => setSlotDate(e.target.value)}
-              className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A3D2B]/20" required />
-          </div>
-          <div className="flex items-end">
-            <button type="submit" disabled={creatingSlots}
-              className="w-full py-2 bg-[#1A3D2B] text-white text-sm font-semibold rounded-xl hover:bg-[#2D6A4F] disabled:opacity-50 transition-colors">
-              {creatingSlots ? 'Creating…' : 'Create Slots'}
-            </button>
-          </div>
+
+          <button type="submit" disabled={creatingSlots || (slotApplyAll && !firstDay)}
+            className="w-full py-2.5 bg-[#1A3D2B] text-white text-sm font-semibold rounded-xl hover:bg-[#2D6A4F] disabled:opacity-50 transition-colors">
+            {creatingSlots ? 'Creating…' : slotApplyAll ? 'Create Slots for All 30 Nights' : 'Create Slots'}
+          </button>
         </form>
         {slotsCreated > 0 && (
           <p className="text-sm text-emerald-600 font-semibold mt-3">{slotsCreated} slot(s) created.</p>
@@ -484,6 +642,24 @@ export default function RamadanAdminConfig({
               Add line item
             </button>
             <span className="text-xs text-gray-400">Click &quot;Save settings&quot; above to persist changes.</span>
+          </div>
+          <div className="col-span-2 sm:col-span-4 flex gap-3 items-center flex-wrap pt-3 border-t border-gray-100">
+            <button type="button"
+              onClick={() => {
+                const srcNight = parseInt(expenseNight)
+                const lines = config.night_expenses?.[srcNight] ?? []
+                if (!lines.length) return
+                setConfig(c => ({
+                  ...c,
+                  night_expenses: Object.fromEntries(
+                    Array.from({ length: 30 }, (_, i) => [i + 1, lines])
+                  ),
+                }))
+              }}
+              className="px-4 py-2 bg-gray-100 text-gray-700 text-sm font-semibold rounded-xl hover:bg-gray-200 transition-colors">
+              Apply Night {expenseNight} expenses → All 30 nights
+            </button>
+            <span className="text-xs text-gray-400">Then click &quot;Save settings&quot; to persist.</span>
           </div>
         </form>
       </div>

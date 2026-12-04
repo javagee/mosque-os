@@ -186,6 +186,7 @@ export interface RamadanConfig {
   night_targets: Record<number, number>  // per-night overrides
   active: boolean
   hijri_month?: string              // e.g. "Ramadan 1446"
+  first_day_of_ramadan?: string     // YYYY-MM-DD civil date of Night 1 in SGT
   night_expenses: Record<number, RamadanExpenseLine[]>  // per-night planned expenses
 }
 
