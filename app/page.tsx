@@ -38,6 +38,11 @@ export default async function HomePage() {
                     Make a donation
                   </button>
                 </Link>
+                <Link href="/mosques">
+                  <button className="px-6 py-3.5 rounded-xl border border-white/10 text-white/60 text-sm font-medium hover:bg-white/5 transition-colors">
+                    🕌 Find other mosques →
+                  </button>
+                </Link>
               </div>
             </div>
 
