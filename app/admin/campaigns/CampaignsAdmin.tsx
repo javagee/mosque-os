@@ -339,6 +339,16 @@ function CampaignForm({
           <option value="tiered">Tiered (Saham Akhirat) — package slot sponsorships</option>
           <option value="recurring_weekly">Recurring Weekly (Infaq Jumaat) — weekly targets</option>
         </select>
+        {(form.campaign_type === 'recurring_weekly' || !form.campaign_type) && (
+          <p className="text-xs text-[#1A3D2B] bg-emerald-50 rounded-lg px-3 py-2 mt-2">
+            Scroll down to set <strong>Denomination buttons</strong> (quick-select amounts shown to donors) and <strong>Weekly target</strong>.
+          </p>
+        )}
+        {form.campaign_type === 'tiered' && (
+          <p className="text-xs text-[#1A3D2B] bg-emerald-50 rounded-lg px-3 py-2 mt-2">
+            Scroll down to add <strong>Packages</strong> (each package is a named slot with a price and total slot count — e.g. &quot;Gold · S$500 · 20 slots&quot;).
+          </p>
+        )}
       </div>
 
       <div>
@@ -493,7 +503,7 @@ function CampaignForm({
             placeholder="10, 20, 50, 100"
             className="w-full px-3 py-2.5 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#1A3D2B]/30 focus:border-[#1A3D2B]"
           />
-          <p className="text-xs text-gray-400 mt-1">Each value creates a quick-select button on the campaign page.</p>
+          <p className="text-xs text-gray-400 mt-1">Each value creates a quick-select button on the donor-facing campaign page. E.g. <strong>10, 20, 50, 100</strong> → four buttons at S$10, S$20, S$50, S$100.</p>
         </div>
       )}
 

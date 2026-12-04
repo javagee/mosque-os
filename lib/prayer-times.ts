@@ -88,8 +88,9 @@ export async function getPrayerTimes(
     dateStr = `${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${d.getFullYear()}`
   }
 
+  const method = process.env.PRAYER_TIMES_METHOD ?? '11' // 11 = MUIS (Singapore); 2 = ISNA
   const res = await fetch(
-    `https://api.aladhan.com/v1/timings/${dateStr}?latitude=${lat}&longitude=${lng}&method=2`,
+    `https://api.aladhan.com/v1/timings/${dateStr}?latitude=${lat}&longitude=${lng}&method=${method}`,
     { cache: 'no-store' }
   )
 
