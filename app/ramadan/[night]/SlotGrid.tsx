@@ -19,7 +19,15 @@ function SlotButton({ slot, loading, onSelect }: { slot: RamadanSlot; loading: b
     <button
       disabled={(!isAvail && !isHeld) || loading}
       onClick={() => isAvail ? onSelect(slot) : undefined}
-      title={isFull && slot.donor_name && !slot.donor_anonymous ? slot.donor_name : isHeld ? 'Reserved — releases within 15 min' : undefined}
+      title={isFull && slot.donor_name && !slot.donor_anonymous
+        ? slot.donor_name
+        : isHeld
+        ? (() => {
+            if (!slot.hold_expires_at) return 'Reserved by another donor — will release shortly'
+            const mins = Math.max(1, Math.ceil((slot.hold_expires_at - Math.floor(Date.now() / 1000)) / 60))
+            return `Reserved by another donor — will release in ${mins} min`
+          })()
+        : undefined}
       className={`aspect-square rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-all border
         ${isFull ? 'bg-[#1A3D2B] border-[#1A3D2B] text-white' : ''}
         ${isHeld ? 'bg-amber-100 border-amber-300 text-amber-700' : ''}
@@ -118,6 +126,7 @@ export default function SlotGrid({ slots, night }: { slots: RamadanSlot[]; night
   const visibleSlots = activeMeal === 'ALL' ? slots : slots.filter(s => s.meal_type === activeMeal)
   const available = visibleSlots.filter(s => s.status === 'AVAILABLE').length
   const sponsored = visibleSlots.filter(s => s.status === 'SPONSORED').length
+  const held = visibleSlots.filter(s => s.status === 'HELD').length
 
   if (!slots.length) return null
 
@@ -220,7 +229,9 @@ export default function SlotGrid({ slots, night }: { slots: RamadanSlot[]; night
       <div className="flex items-center justify-between mb-3">
         <div>
           <h3 className="font-bold text-[#1A3D2B] text-sm">Sponsorship Slots</h3>
-          <p className="text-xs text-gray-400 mt-0.5">{available} available · {sponsored} sponsored</p>
+          <p className="text-xs text-gray-400 mt-0.5">
+            {available} available · {sponsored} sponsored{held > 0 ? ` · ${held} reserved` : ''}
+          </p>
         </div>
         <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${available > 0 ? 'bg-emerald-100 text-emerald-700' : 'bg-gray-100 text-gray-500'}`}>
           {available > 0 ? 'Open' : 'Full'}
@@ -249,7 +260,15 @@ export default function SlotGrid({ slots, night }: { slots: RamadanSlot[]; night
             if (!groupSlots.length) return null
             return (
               <div key={meal} className="mb-3">
-                <p className="text-xs font-semibold text-gray-500 mb-1.5">{meal.charAt(0) + meal.slice(1).toLowerCase()}</p>
+                <p className="text-xs font-semibold text-gray-500 mb-1.5">
+                  {meal.charAt(0) + meal.slice(1).toLowerCase()}
+                  {(() => {
+                    const amounts = [...new Set(groupSlots.map(s => s.amount))]
+                    return amounts.length === 1
+                      ? ` — ${sgd(amounts[0])} per slot`
+                      : ` — ${sgd(Math.min(...amounts))}–${sgd(Math.max(...amounts))} per slot`
+                  })()}
+                </p>
                 <div className="grid grid-cols-5 gap-1.5">
                   {groupSlots.map(slot => <SlotButton key={slot.id} slot={slot} loading={loading} onSelect={handleSelectSlot} />)}
                 </div>

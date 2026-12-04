@@ -40,9 +40,11 @@ function defaultConfig(year: number): RamadanConfig {
   return { year, default_target: 10000, night_targets: {}, night_expenses: {}, active: true }
 }
 
-function computeNight(night: number, config: RamadanConfig, sponsors: RamadanSponsor[]): RamadanNightData {
+function computeNight(night: number, config: RamadanConfig, sponsors: RamadanSponsor[], slots: RamadanSlot[] = []): RamadanNightData {
   const target = config.night_targets[night] ?? config.default_target
-  const raised = sponsors.filter(s => s.status === 'confirmed').reduce((s, sp) => s + sp.amount, 0)
+  const sponsorRaised = sponsors.filter(s => s.status === 'confirmed').reduce((s, sp) => s + sp.amount, 0)
+  const slotRaised = slots.filter(sl => sl.status === 'SPONSORED').reduce((s, sl) => s + sl.amount, 0)
+  const raised = sponsorRaised + slotRaised
   const status: RamadanNightData['status'] =
     raised >= target ? 'sponsored' : raised >= target * 0.1 ? 'partial' : 'available'
   return { night, target, raised, sponsors, status }
@@ -75,7 +77,8 @@ export async function getRamadanNight(year: number, night: number): Promise<Rama
   } else {
     sponsors = memSponsors.get(nightKey(year, night)) ?? []
   }
-  return computeNight(night, config, sponsors)
+  const slots = await getNightSlots(year, night)
+  return computeNight(night, config, sponsors, slots)
 }
 
 export async function getAllRamadanNights(year: number): Promise<RamadanNightData[]> {
@@ -89,7 +92,8 @@ export async function getAllRamadanNights(year: number): Promise<RamadanNightDat
       } else {
         sponsors = memSponsors.get(nightKey(year, night)) ?? []
       }
-      return computeNight(night, config, sponsors)
+      const slots = await getNightSlots(year, night)
+      return computeNight(night, config, sponsors, slots)
     })
   )
   return nights
