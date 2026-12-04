@@ -9,9 +9,15 @@ function sgd(cents: number) {
   return new Intl.NumberFormat('en-SG', { style: 'currency', currency: 'SGD', minimumFractionDigits: 0 }).format(cents / 100)
 }
 
-export default async function AdminRamadanPage() {
+export default async function AdminRamadanPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ year?: string }>
+}) {
   const mosqueName = process.env.NEXT_PUBLIC_MOSQUE_NAME ?? 'Our Mosque'
-  const year = new Date().getFullYear()
+  const { year: yearParam } = await searchParams
+  const currentYear = new Date().getFullYear()
+  const year = yearParam ? Math.max(2024, Math.min(2030, parseInt(yearParam) || currentYear)) : currentYear
   const [config, nights, ...allNightSlots] = await Promise.all([
     getRamadanConfig(year),
     getAllRamadanNights(year),
