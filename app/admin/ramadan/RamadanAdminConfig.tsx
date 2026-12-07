@@ -167,6 +167,14 @@ export default function RamadanAdminConfig({
     setCreatingSlots(false)
   }
 
+  function fillGap(nightNum: number, gapCents: number) {
+    setSlotApplyAll(false)
+    setSlotNight(String(nightNum))
+    setSlotNightTo(String(nightNum))
+    setSlotDenominations([{ amount: String(gapCents / 100), qty: '1' }])
+    document.getElementById('create-cash-slots')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+
   async function handleVerifySlot(slotId: string) {
     setVerifyingSlot(slotId)
     await fetch(`/api/admin/ramadan/slots/${slotId}/verify`, { method: 'POST' })
@@ -395,10 +403,17 @@ export default function RamadanAdminConfig({
                   return (
                     <div key={n.night} className="bg-white rounded-xl px-3 py-2 flex items-center justify-between gap-3">
                       <p className="text-sm font-semibold text-gray-800">Night {n.night}</p>
-                      <div className="flex items-center gap-4 text-xs text-gray-500">
+                      <div className="flex items-center gap-3 text-xs text-gray-500">
                         <span>Target: <strong>{sgd(n.target)}</strong></span>
                         <span>Slots: <strong>{sgd(slotTotal)}</strong></span>
                         <span className="font-bold text-red-600">Gap: {sgd(gap)}</span>
+                        <button
+                          type="button"
+                          onClick={() => fillGap(n.night, gap)}
+                          className="ml-1 px-2.5 py-1 bg-red-600 text-white text-xs font-semibold rounded-lg hover:bg-red-700 transition-colors whitespace-nowrap"
+                        >
+                          Fill Gap ↓
+                        </button>
                       </div>
                     </div>
                   )
@@ -410,7 +425,7 @@ export default function RamadanAdminConfig({
       )}
 
       {/* Create Cash Slots */}
-      <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
+      <div id="create-cash-slots" className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
         <h2 className="font-bold text-[#1A3D2B] mb-1">Create Cash Slots</h2>
         <p className="text-xs text-gray-400 mb-4">Batch-create fixed-amount slots with multiple denominations per night.</p>
         <form onSubmit={handleCreateSlots} className="space-y-4">
