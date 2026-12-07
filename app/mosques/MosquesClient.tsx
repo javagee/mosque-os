@@ -5,13 +5,21 @@ import type { MosqueSG, District } from '@/lib/mosques-sg'
 import { DISTRICTS } from '@/lib/mosques-sg'
 import { SG_PATHS } from '@/lib/singapore-paths'
 
-// Approximate label positions for each MUIS district in the Singapore SVG coordinate system
-// SVG viewBox 0 0 800 497 — derived from geoViewBox 103.619,1.471 to 104.085,1.180
+// Label positions for each MUIS district in the Singapore SVG coordinate system
+// SVG viewBox 0 0 800 497 — SG-01=South, SG-02=East, SG-03=North, SG-04=East, SG-05=West
 const DISTRICT_LABEL: Record<District, { x: number; y: number }> = {
-  North: { x: 335, y: 118 },  // Yishun/Ang Mo Kio area (NW+NE planning regions)
-  East:  { x: 648, y: 245 },  // Tampines/Changi area (SE planning region)
-  South: { x: 428, y: 300 },  // City/Orchard area (Central planning region)
-  West:  { x: 215, y: 375 },  // Jurong area (SW planning region)
+  North: { x: 258, y: 128 },  // SG-03 (NW region) centroid — Yishun/Woodlands/Bishan
+  East:  { x: 590, y: 230 },  // SG-02+SG-04 centroid — Sengkang/Tampines/Bedok
+  South: { x: 388, y: 310 },  // SG-01 centroid — Orchard/CBD/Queenstown
+  West:  { x: 162, y: 348 },  // SG-05 centroid — Jurong/Clementi
+}
+
+// Distinct fill per district (all-visible mode)
+const DISTRICT_FILL: Record<District, string> = {
+  North: '#B8D4C4',  // sage
+  East:  '#B8C8D4',  // blue-grey
+  South: '#D4C8B8',  // warm sand
+  West:  '#C4D4B8',  // lime-sage
 }
 
 type DiscoveryResult = {
@@ -239,11 +247,11 @@ export default function MosquesClient({ mosques, ramadanYear }: { mosques: Mosqu
                   key={i}
                   d={path.d}
                   fill={
-                    district === 'ALL' ? '#D1E8D8' :
-                    isSelected ? '#1A3D2B' : '#C5D5C8'
+                    isSelected ? '#1A3D2B' :
+                    district === 'ALL' ? DISTRICT_FILL[path.district] : '#C5D5C8'
                   }
                   stroke="white"
-                  strokeWidth="0.8"
+                  strokeWidth="1.2"
                   className="cursor-pointer transition-colors"
                   onClick={() => setDistrict(prev => prev === path.district ? 'ALL' : path.district)}
                 />
