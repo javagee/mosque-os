@@ -1,7 +1,6 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { getRamadanConfig, getRamadanNight, getNightSlots } from '@/lib/ramadan-store'
-import NightSponsorForm from './NightSponsorForm'
 import SlotGrid from './SlotGrid'
 
 export const dynamic = 'force-dynamic'
@@ -115,13 +114,10 @@ export default async function NightPage({ params }: { params: Promise<{ night: s
           <SlotGrid slots={slots} night={nightNum} />
         )}
 
-        {/* Open-amount sponsor form (shown when no slots, or as additional giving) */}
         {config.active && slots.length === 0 && (
-          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
-            <h2 className="font-bold text-[#1A3D2B] text-sm mb-4">
-              {night.status === 'sponsored' ? 'Add another contribution' : `Sponsor Night ${nightNum}`}
-            </h2>
-            <NightSponsorForm night={night} year={year} />
+          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 text-center">
+            <p className="text-gray-500 text-sm">Slots for this night have not been set up yet.</p>
+            <p className="text-gray-400 text-xs mt-1">Check back soon or contact the mosque.</p>
           </div>
         )}
 

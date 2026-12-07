@@ -1,9 +1,18 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import type { Campaign, CampaignPackage, ProgressUnit } from '@/types'
 import type { CampaignInsertData } from '@/lib/db/types'
 import AdminSidebarLayout from '@/components/admin/AdminSidebarLayout'
+
+async function uploadImage(file: File): Promise<string> {
+  const fd = new FormData()
+  fd.append('file', file)
+  const res = await fetch('/api/admin/upload', { method: 'POST', body: fd })
+  const data = await res.json()
+  if (!res.ok) throw new Error(data.error ?? 'Upload failed')
+  return data.url as string
+}
 
 const PROGRESS_UNITS: { value: ProgressUnit; label: string }[] = [
   { value: 'amount', label: 'Amount (S$)' },
@@ -277,10 +286,28 @@ function CampaignForm({
 }) {
   const [form, setForm] = useState<CampaignInsertData>(initial)
   const [saving, setSaving] = useState(false)
+  const [uploading, setUploading] = useState(false)
   const [error, setError] = useState('')
+  const fileRef = useRef<HTMLInputElement>(null)
 
   const set = (key: keyof CampaignInsertData, value: unknown) =>
     setForm(f => ({ ...f, [key]: value }))
+
+  async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    if (!file) return
+    setUploading(true)
+    setError('')
+    try {
+      const url = await uploadImage(file)
+      set('image_url', url)
+    } catch {
+      setError('Image upload failed. Check Cloudinary settings.')
+    } finally {
+      setUploading(false)
+      if (fileRef.current) fileRef.current.value = ''
+    }
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -410,15 +437,34 @@ function CampaignForm({
       </div>
 
       <div>
-        <label className="block text-xs font-semibold text-gray-500 mb-1.5">Image URL</label>
-        <input
-          type="url"
-          value={form.image_url ?? ''}
-          onChange={e => set('image_url', e.target.value)}
-          placeholder="https://..."
-          className="w-full px-3 py-2.5 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#1A3D2B]/30 focus:border-[#1A3D2B]"
-        />
-        <p className="text-xs text-gray-400 mt-1">Paste a public image URL (e.g. from Cloudinary, Imgur, or any CDN)</p>
+        <label className="block text-xs font-semibold text-gray-500 mb-1.5">Campaign Image</label>
+        <div className="flex items-center gap-2 mb-2">
+          <label className={`flex items-center gap-2 px-4 py-2 rounded-xl border text-sm font-semibold cursor-pointer transition-colors ${
+            uploading ? 'bg-gray-100 text-gray-400 border-gray-200' : 'bg-white border-[#1A3D2B] text-[#1A3D2B] hover:bg-emerald-50'
+          }`}>
+            {uploading
+              ? <><span className="inline-block w-3.5 h-3.5 border-2 border-gray-400 border-t-transparent rounded-full animate-spin" />Uploading…</>
+              : <>📷 Upload photo</>}
+            <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handleFileChange} disabled={uploading} />
+          </label>
+          {form.image_url && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={form.image_url} alt="preview" className="w-10 h-10 rounded-lg object-cover border border-gray-200" />
+          )}
+        </div>
+        <div className="flex items-center gap-2">
+          <input
+            type="url"
+            value={form.image_url ?? ''}
+            onChange={e => set('image_url', e.target.value)}
+            placeholder="Or paste a public image URL…"
+            className="flex-1 px-3 py-2.5 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#1A3D2B]/30 focus:border-[#1A3D2B]"
+          />
+          {form.image_url && (
+            <button type="button" onClick={() => set('image_url', '')}
+              className="text-gray-400 hover:text-red-500 text-lg leading-none">×</button>
+          )}
+        </div>
       </div>
 
       {/* Mosque revenue split */}
