@@ -10,6 +10,8 @@ export interface MosqueSG {
   imara_url?: string
   /** Short locality label for directory listing */
   area?: string
+  /** Redis key prefix for this mosque's tenant data ('' = platform default, undefined = not on platform) */
+  redis_prefix?: string
 }
 
 // Source: MUIS 2026 mosque directory (North 16 · East 18 · South 21 · West 16)
@@ -59,7 +61,7 @@ export const MOSQUES_SG: MosqueSG[] = [
   { id: 'al-abrar',                    name: 'Al-Abrar',                    district: 'South', lat: 1.2819, lng: 103.8481, area: 'Telok Ayer' },
   { id: 'al-amin',                     name: 'Al-Amin',                     district: 'South', lat: 1.2860, lng: 103.8120, area: 'Telok Blangah' },
   { id: 'al-falah',                    name: 'Al-Falah',                    district: 'South', lat: 1.3261, lng: 103.8420, area: 'Orchard' },
-  { id: 'angullia',                    name: 'Angullia',                    district: 'South', lat: 1.3045, lng: 103.8290, area: 'Little India', imara_url: 'https://angullia.imara.sg' },
+  { id: 'angullia',                    name: 'Angullia',                    district: 'South', lat: 1.3045, lng: 103.8290, area: 'Little India', imara_url: 'https://angullia.imara.sg', redis_prefix: 'angullia' },
   { id: 'baalwie',                     name: "Ba'alwie",                    district: 'South', lat: 1.3062, lng: 103.8440, area: 'Bukit Timah' },
   { id: 'bencoolen',                   name: 'Bencoolen',                   district: 'South', lat: 1.2982, lng: 103.8481, area: 'Bencoolen / Bugis' },
   { id: 'burhani',                     name: 'Burhani',                     district: 'South', lat: 1.2960, lng: 103.8495, area: 'City Hall' },
@@ -84,7 +86,7 @@ export const MOSQUES_SG: MosqueSG[] = [
   { id: 'al-iman',                     name: 'Al-Iman',                     district: 'West',  lat: 1.3730, lng: 103.7640, area: 'Bukit Panjang' },
   { id: 'al-khair',                    name: 'Al-Khair',                    district: 'West',  lat: 1.3689, lng: 103.7471, area: 'Teck Whye' },
   { id: 'al-mukminin',                 name: 'Al-Mukminin',                 district: 'West',  lat: 1.3429, lng: 103.7124, area: 'Jurong East' },
-  { id: 'al-noor',                     name: 'Al-Noor',                     district: 'West',  lat: 1.3419, lng: 103.6980, area: 'Jurong West', imara_url: 'https://mosque-os-ai.vercel.app' },
+  { id: 'al-noor',                     name: 'Al-Noor',                     district: 'West',  lat: 1.3419, lng: 103.6980, area: 'Jurong West', imara_url: 'https://mosque-os-ai.vercel.app', redis_prefix: '' },
   { id: 'ar-raudhah',                  name: 'Ar-Raudhah',                  district: 'West',  lat: 1.3581, lng: 103.7421, area: 'Bukit Batok' },
   { id: 'assyakirin',                  name: 'Assyakirin',                  district: 'West',  lat: 1.3362, lng: 103.7069, area: 'Taman Jurong' },
   { id: 'darussalam',                  name: 'Darussalam',                  district: 'West',  lat: 1.3192, lng: 103.7650, area: 'Clementi' },

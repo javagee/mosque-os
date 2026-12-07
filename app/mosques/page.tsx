@@ -7,5 +7,8 @@ export const metadata = {
 }
 
 export default function MosquesPage() {
-  return <MosquesClient mosques={MOSQUES_SG} />
+  const now = new Date()
+  // If month >= Sep, next year's Ramadan is the upcoming one
+  const ramadanYear = now.getMonth() >= 8 ? now.getFullYear() + 1 : now.getFullYear()
+  return <MosquesClient mosques={MOSQUES_SG} ramadanYear={ramadanYear} />
 }

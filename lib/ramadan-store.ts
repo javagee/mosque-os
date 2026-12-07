@@ -353,3 +353,24 @@ export async function getAuditEvents(year: number): Promise<AuditEvent[]> {
   if (r) return (await r.get<AuditEvent[]>(auditKey(year))) ?? []
   return memAudit.get(year) ?? []
 }
+
+// Cross-mosque discovery: query slot availability for any tenant by their Redis prefix.
+// mosquePrefix = '' for the platform default mosque, or 'angullia' etc. for named tenants.
+export async function getMosqueNightSlotSummary(
+  mosquePrefix: string,
+  year: number,
+  night: number,
+): Promise<{ available: number; total: number; amounts: number[] }> {
+  const r = await getRedis()
+  if (!r) return { available: 0, total: 0, amounts: [] }
+  const pfx = mosquePrefix ? `${mosquePrefix}:` : ''
+  const ids = (await r.get<string[]>(`${pfx}ramadan:${year}:night:${night}:slot_ids`)) ?? []
+  if (!ids.length) return { available: 0, total: 0, amounts: [] }
+  const slots = await Promise.all(ids.map(id => r.get<RamadanSlot>(`${pfx}ramadan:${year}:slot:${id}`)))
+  const valid = slots.filter((s): s is RamadanSlot => s !== null)
+  return {
+    available: valid.filter(s => s.status === 'AVAILABLE').length,
+    total: valid.length,
+    amounts: [...new Set(valid.map(s => s.amount))].sort((a, b) => a - b),
+  }
+}
