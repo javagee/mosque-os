@@ -41,7 +41,7 @@ function CreateFacilityForm({ onCreated }: { onCreated: (f: Facility) => void })
       const url = await uploadImage(file)
       setForm(f => ({ ...f, image_url: url }))
     } catch {
-      setError('Image upload failed. Check your Cloudinary settings.')
+      setError('Image upload failed. Check your Supabase storage settings.')
     } finally {
       setUploading(false)
       if (fileRef.current) fileRef.current.value = ''

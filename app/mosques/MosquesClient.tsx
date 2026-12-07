@@ -5,18 +5,18 @@ import type { MosqueSG, District } from '@/lib/mosques-sg'
 import { DISTRICTS, DISTRICT_MOSQUE_COUNTS } from '@/lib/mosques-sg'
 
 const DISTRICT_COORDS: Record<District, { cx: number; cy: number }> = {
-  North: { cx: 160, cy: 70 },
-  East:  { cx: 290, cy: 130 },
-  South: { cx: 160, cy: 260 },
-  West:  { cx: 70,  cy: 190 },
+  North: { cx: 200, cy: 72 },
+  East:  { cx: 318, cy: 182 },
+  South: { cx: 165, cy: 242 },
+  West:  { cx: 48,  cy: 175 },
 }
 
-// Simplified SVG paths for Singapore's 4 planning regions
+// SVG paths approximating Singapore's 4 MUIS mosque district boundaries (viewBox 0 0 400 350)
 const DISTRICT_PATHS: Record<District, string> = {
-  North:  'M100,15 L240,15 L270,70 L220,120 L140,130 L80,100 Z',
-  East:   'M240,15 L340,45 L370,140 L310,200 L240,160 L220,120 L270,70 Z',
-  South:  'M80,100 L140,130 L220,120 L240,160 L230,270 L190,320 L110,310 L50,250 L55,160 Z',
-  West:   'M55,160 L50,250 L110,310 L190,320 L230,270 L240,160 L220,120 L140,130 L80,100 Z',
+  North: 'M55,15 L345,15 L335,120 L200,140 L65,120 Z',
+  East:  'M345,15 L395,60 L385,165 L350,235 L290,275 L235,215 L200,140 L335,120 Z',
+  South: 'M65,120 L200,140 L235,215 L290,275 L200,330 L110,320 L60,250 L60,175 Z',
+  West:  'M55,15 L65,120 L60,175 L60,250 L35,215 L35,100 Z',
 }
 
 export default function MosquesClient({ mosques }: { mosques: MosqueSG[] }) {
