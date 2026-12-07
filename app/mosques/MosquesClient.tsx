@@ -3,19 +3,15 @@
 import { useState, useEffect, useCallback } from 'react'
 import type { MosqueSG, District } from '@/lib/mosques-sg'
 import { DISTRICTS } from '@/lib/mosques-sg'
+import { SG_PATHS } from '@/lib/singapore-paths'
 
-const DISTRICT_COORDS: Record<District, { cx: number; cy: number }> = {
-  North: { cx: 200, cy: 72 },
-  East:  { cx: 318, cy: 182 },
-  South: { cx: 165, cy: 242 },
-  West:  { cx: 48,  cy: 175 },
-}
-
-const DISTRICT_PATHS: Record<District, string> = {
-  North: 'M55,15 L345,15 L335,120 L200,140 L65,120 Z',
-  East:  'M345,15 L395,60 L385,165 L350,235 L290,275 L235,215 L200,140 L335,120 Z',
-  South: 'M65,120 L200,140 L235,215 L290,275 L200,330 L110,320 L60,250 L60,175 Z',
-  West:  'M55,15 L65,120 L60,175 L60,250 L35,215 L35,100 Z',
+// Approximate label positions for each MUIS district in the Singapore SVG coordinate system
+// SVG viewBox 0 0 800 497 — derived from geoViewBox 103.619,1.471 to 104.085,1.180
+const DISTRICT_LABEL: Record<District, { x: number; y: number }> = {
+  North: { x: 335, y: 118 },  // Yishun/Ang Mo Kio area (NW+NE planning regions)
+  East:  { x: 648, y: 245 },  // Tampines/Changi area (SE planning region)
+  South: { x: 428, y: 300 },  // City/Orchard area (Central planning region)
+  West:  { x: 215, y: 375 },  // Jurong area (SW planning region)
 }
 
 type DiscoveryResult = {
@@ -215,11 +211,11 @@ export default function MosquesClient({ mosques, ramadanYear }: { mosques: Mosqu
           </div>
         )}
 
-        {/* Map card */}
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4">
-          <div className="flex items-center justify-between mb-3">
+        {/* Map card — full-width, flagship */}
+        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+          <div className="flex items-center justify-between px-4 pt-4 pb-2">
             <p className="text-xs font-semibold text-gray-500">
-              {district === 'ALL' ? 'All Singapore' : `${district} district`}
+              {district === 'ALL' ? 'All Singapore · tap a district to filter' : `${district} district selected`}
             </p>
             {district !== 'ALL' && (
               <button onClick={() => setDistrict('ALL')} className="text-xs text-[#1A3D2B] font-semibold">
@@ -228,32 +224,58 @@ export default function MosquesClient({ mosques, ramadanYear }: { mosques: Mosqu
             )}
           </div>
 
-          <svg viewBox="0 0 400 350" className="w-full h-44" role="img" aria-label="Singapore district map">
-            <rect width="400" height="350" fill="#E8F0EB" rx="12" />
+          <svg
+            viewBox="0 0 800 497"
+            className="w-full h-64"
+            role="img"
+            aria-label="Singapore MUIS mosque district map"
+          >
+            {/* Real Singapore SVG region paths from MapSVG (geoViewBox 103.619,1.471–104.085,1.180) */}
+            {/* SG-02+SG-03 → North · SG-04 → East · SG-01 → South · SG-05 → West */}
+            {SG_PATHS.map((path, i) => {
+              const isSelected = district === path.district
+              return (
+                <path
+                  key={i}
+                  d={path.d}
+                  fill={
+                    district === 'ALL' ? '#D1E8D8' :
+                    isSelected ? '#1A3D2B' : '#C5D5C8'
+                  }
+                  stroke="white"
+                  strokeWidth="0.8"
+                  className="cursor-pointer transition-colors"
+                  onClick={() => setDistrict(prev => prev === path.district ? 'ALL' : path.district)}
+                />
+              )
+            })}
+
+            {/* District labels — one per MUIS district, non-interactive */}
             {DISTRICTS.map(d => {
+              const pos = DISTRICT_LABEL[d]
               const isSelected = district === d
               return (
-                <g key={d} className="cursor-pointer" onClick={() => setDistrict(prev => prev === d ? 'ALL' : d)}>
-                  <path
-                    d={DISTRICT_PATHS[d]}
-                    fill={isSelected ? '#1A3D2B' : '#D1E8D8'}
-                    stroke="white"
-                    strokeWidth="2"
-                    className="transition-all"
-                  />
-                  <text x={DISTRICT_COORDS[d].cx} y={DISTRICT_COORDS[d].cy - 7} textAnchor="middle" fill={isSelected ? 'white' : '#1A3D2B'} fontSize="11" fontWeight="700">
+                <g key={d} style={{ pointerEvents: 'none' }}>
+                  <text
+                    x={pos.x} y={pos.y - 9}
+                    textAnchor="middle"
+                    fill={isSelected ? 'white' : '#1A3D2B'}
+                    fontSize="13" fontWeight="800"
+                  >
                     {d.toUpperCase()}
                   </text>
-                  <text x={DISTRICT_COORDS[d].cx} y={DISTRICT_COORDS[d].cy + 8} textAnchor="middle" fill={isSelected ? 'rgba(255,255,255,0.75)' : '#4A7A5A'} fontSize="9">
+                  <text
+                    x={pos.x} y={pos.y + 7}
+                    textAnchor="middle"
+                    fill={isSelected ? 'rgba(255,255,255,0.8)' : '#4A7A5A'}
+                    fontSize="10"
+                  >
                     {districtCounts[d]} mosques
                   </text>
                 </g>
               )
             })}
-            <text x="200" y="345" textAnchor="middle" fill="#A0B4A5" fontSize="8">SINGAPORE STRAIT</text>
           </svg>
-
-          <p className="text-[11px] text-gray-400 mt-2">Tap a district to filter mosques and discovery results.</p>
         </div>
 
         {/* District tabs */}
