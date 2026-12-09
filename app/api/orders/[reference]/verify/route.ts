@@ -95,38 +95,56 @@ export async function POST(
       await incrementTransactionCount()
     } catch { /* non-fatal */ }
 
-    // Send basket order confirmation email
+    // Send basket order confirmation email with coupon QR links
     const BREVO_BASKET = process.env.BREVO_API_KEY
     const mosqueName = process.env.NEXT_PUBLIC_MOSQUE_NAME ?? 'Our Mosque'
+    const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'https://mosque-os-ai.vercel.app'
     if (BREVO_BASKET && !BREVO_BASKET.includes('REPLACE_ME') && BREVO_BASKET.length > 10) {
       try {
         const itemRows = (order.basket_items ?? []).map(item =>
           `<tr><td style="padding:6px 0;font-size:13px;color:#333;">${item.campaign_name ?? item.campaign_id}</td><td style="padding:6px 0;font-size:13px;color:#333;text-align:right;">${item.quantity} × ${formatCurrency(item.unit_price, order.currency)}</td></tr>`
         ).join('')
-        await fetch('https://api.brevo.com/v3/smtp/email', {
+        const basketVoucherLinks = tokens.map((t, i) =>
+          `<div style="margin:12px 0;padding:16px;background:#F0F7F3;border-radius:12px;border:1px solid #1A3D2B20;">
+            <p style="margin:0 0 4px;font-size:12px;color:#666;">Coupon ${i + 1} of ${tokens.length}</p>
+            <p style="margin:0;font-family:monospace;font-size:18px;font-weight:bold;color:#1A3D2B;letter-spacing:2px;">${t}</p>
+            <a href="${appUrl}/coupons/${t}" style="display:inline-block;margin-top:10px;padding:10px 20px;background:#1A3D2B;color:white;text-decoration:none;border-radius:8px;font-size:13px;font-weight:bold;">
+              View coupon &amp; QR code →
+            </a>
+            <p style="margin:6px 0 0;font-size:11px;color:#aaa;">Show this QR at the merchant to redeem</p>
+          </div>`
+        ).join('')
+        const emailRes = await fetch('https://api.brevo.com/v3/smtp/email', {
           method: 'POST',
           headers: { 'api-key': BREVO_BASKET, 'Content-Type': 'application/json' },
           body: JSON.stringify({
             sender: { name: mosqueName, email: process.env.BREVO_FROM_EMAIL ?? 'noreply@mosque.sg' },
             to: [{ email: order.buyer_email }],
-            subject: `Payment verified — your order from ${mosqueName} (${order.reference})`,
+            subject: `Your e-coupons from ${mosqueName} (${order.reference})`,
             htmlContent: `<div style="font-family:sans-serif;max-width:500px;margin:0 auto;padding:24px;">
   <div style="background:#1A3D2B;border-radius:16px;padding:24px;text-align:center;margin-bottom:24px;">
     <p style="color:#C9A84C;font-size:16px;font-weight:bold;margin:0 0 4px;">Imara · ${mosqueName}</p>
-    <h1 style="color:white;margin:0;font-size:24px;">JazakAllah Khayran</h1>
-    <p style="color:rgba(255,255,255,0.7);margin:8px 0 0;font-size:14px;">Your payment has been verified</p>
+    <h1 style="color:white;margin:0;font-size:24px;">Your e-coupons are ready</h1>
+    <p style="color:rgba(255,255,255,0.7);margin:8px 0 0;font-size:14px;">Payment verified — show these at the outlet</p>
   </div>
   <p style="color:#333;font-size:15px;">Assalamu Alaikum ${order.buyer_name},</p>
-  <p style="color:#555;font-size:14px;line-height:1.6;">Your payment of <strong>${formatCurrency(order.total, order.currency)}</strong> has been confirmed.</p>
+  <p style="color:#555;font-size:14px;line-height:1.6;">Your payment of <strong>${formatCurrency(order.total, order.currency)}</strong> has been confirmed. Here are your coupons:</p>
   <div style="margin:20px 0;padding:16px;background:#FFF8EC;border-radius:12px;border-left:3px solid #C9A84C;">
     <p style="margin:0 0 8px;font-size:13px;font-weight:bold;color:#1A3D2B;">Order Summary</p>
     <table style="width:100%;border-collapse:collapse;">${itemRows}</table>
     <p style="margin:8px 0 0;font-size:13px;color:#666;">Reference: <strong>${order.reference}</strong></p>
   </div>
+  ${basketVoucherLinks}
   <p style="margin-top:20px;font-size:11px;color:#aaa;text-align:center;">${mosqueName} · Powered by Imara</p>
 </div>`,
           }),
         })
+        if (!emailRes.ok) {
+          const errBody = await emailRes.text()
+          console.error(`Basket voucher email FAILED for ${order.reference} → ${order.buyer_email} | HTTP ${emailRes.status} | ${errBody}`)
+        } else {
+          console.log(`Basket voucher email sent for ${order.reference} → ${order.buyer_email}`)
+        }
       } catch (e) {
         console.error('Basket order confirmation email failed:', e)
       }
