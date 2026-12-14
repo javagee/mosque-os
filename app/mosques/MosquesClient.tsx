@@ -4,14 +4,14 @@ import { useState, useEffect, useCallback } from 'react'
 import type { MosqueSG, District } from '@/lib/mosques-sg'
 import { DISTRICTS } from '@/lib/mosques-sg'
 import { SG_PATHS } from '@/lib/singapore-paths'
+import { MUIS_PATHS } from '@/lib/muis-district-paths'
 
-// Label positions for each MUIS district in the Singapore SVG coordinate system
-// SVG viewBox 0 0 800 497 — SG-01=South, SG-02=East, SG-03=North, SG-04=East, SG-05=West
+// Label positions within each MUIS district's visible clipped area
 const DISTRICT_LABEL: Record<District, { x: number; y: number }> = {
-  North: { x: 258, y: 128 },  // SG-03 (NW region) centroid — Yishun/Woodlands/Bishan
-  East:  { x: 590, y: 230 },  // SG-02+SG-04 centroid — Sengkang/Tampines/Bedok
-  South: { x: 388, y: 310 },  // SG-01 centroid — Orchard/CBD/Queenstown
-  West:  { x: 162, y: 348 },  // SG-05 centroid — Jurong/Clementi
+  North: { x: 240, y: 135 },  // Yishun/AMK area
+  East:  { x: 610, y: 290 },  // Tampines/Bedok area
+  South: { x: 410, y: 365 },  // Queenstown/CBD area
+  West:  { x: 118, y: 365 },  // Jurong area
 }
 
 // Distinct fill per district (all-visible mode)
@@ -238,9 +238,15 @@ export default function MosquesClient({ mosques, ramadanYear }: { mosques: Mosqu
             role="img"
             aria-label="Singapore MUIS mosque district map"
           >
-            {/* Real Singapore SVG region paths from MapSVG (geoViewBox 103.619,1.471–104.085,1.180) */}
-            {/* SG-02+SG-03 → North · SG-04 → East · SG-01 → South · SG-05 → West */}
-            {SG_PATHS.map((path, i) => {
+            <defs>
+              {/* Island outline clip — combines all URA planning region paths */}
+              <clipPath id="sg-island">
+                {SG_PATHS.map((path, i) => <path key={i} d={path.d} />)}
+              </clipPath>
+            </defs>
+
+            {/* MUIS administrative district polygons, clipped to actual island shape */}
+            {MUIS_PATHS.map((path, i) => {
               const isSelected = district === path.district
               return (
                 <path
@@ -251,7 +257,8 @@ export default function MosquesClient({ mosques, ramadanYear }: { mosques: Mosqu
                     district === 'ALL' ? DISTRICT_FILL[path.district] : '#C5D5C8'
                   }
                   stroke="white"
-                  strokeWidth="1.2"
+                  strokeWidth="1.5"
+                  clipPath="url(#sg-island)"
                   className="cursor-pointer transition-colors"
                   onClick={() => setDistrict(prev => prev === path.district ? 'ALL' : path.district)}
                 />
