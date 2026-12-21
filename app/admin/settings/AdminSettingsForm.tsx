@@ -8,16 +8,22 @@ export default function AdminSettingsForm({
   transactionCount,
   annualAllocation,
   year,
+  mosqueProfile,
 }: {
   initialEmail: string
   initialEnableZakat: boolean
   transactionCount: number
   annualAllocation: number
   year: number
+  mosqueProfile: { name: string; address: string; phone: string; website: string }
 }) {
   const [email, setEmail] = useState(initialEmail)
   const [enableZakat, setEnableZakat] = useState(initialEnableZakat)
   const [allocation, setAllocation] = useState(annualAllocation)
+  const [mosqueName, setMosqueName] = useState(mosqueProfile.name)
+  const [mosqueAddress, setMosqueAddress] = useState(mosqueProfile.address)
+  const [mosquePhone, setMosquePhone] = useState(mosqueProfile.phone)
+  const [mosqueWebsite, setMosqueWebsite] = useState(mosqueProfile.website)
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -32,7 +38,7 @@ export default function AdminSettingsForm({
       const res = await fetch('/api/admin/settings', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ notificationEmail: email, enableZakat, annualAllocation: allocation }),
+        body: JSON.stringify({ notificationEmail: email, enableZakat, annualAllocation: allocation, mosqueName, mosqueAddress, mosquePhone, mosqueWebsite }),
       })
       const data = await res.json()
       if (!res.ok) {
@@ -50,6 +56,54 @@ export default function AdminSettingsForm({
 
   return (
     <form onSubmit={handleSave} className="space-y-4">
+      {/* Mosque Profile */}
+      <div className="space-y-3">
+        <div>
+          <p className="text-sm font-semibold text-gray-700">Mosque name</p>
+          <input
+            type="text"
+            value={mosqueName}
+            onChange={e => setMosqueName(e.target.value)}
+            placeholder="e.g. Masjid Khalid"
+            className="mt-1.5 w-full px-4 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#1A3D2B]/30 focus:border-[#1A3D2B]"
+          />
+        </div>
+        <div>
+          <p className="text-sm font-semibold text-gray-700">Address</p>
+          <input
+            type="text"
+            value={mosqueAddress}
+            onChange={e => setMosqueAddress(e.target.value)}
+            placeholder="e.g. 1 Jalan Mas Puteh, Singapore 128608"
+            className="mt-1.5 w-full px-4 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#1A3D2B]/30 focus:border-[#1A3D2B]"
+          />
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <p className="text-sm font-semibold text-gray-700">Phone</p>
+            <input
+              type="tel"
+              value={mosquePhone}
+              onChange={e => setMosquePhone(e.target.value)}
+              placeholder="e.g. +65 6777 1234"
+              className="mt-1.5 w-full px-4 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#1A3D2B]/30 focus:border-[#1A3D2B]"
+            />
+          </div>
+          <div>
+            <p className="text-sm font-semibold text-gray-700">Website</p>
+            <input
+              type="url"
+              value={mosqueWebsite}
+              onChange={e => setMosqueWebsite(e.target.value)}
+              placeholder="e.g. https://masjidhkhalid.sg"
+              className="mt-1.5 w-full px-4 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#1A3D2B]/30 focus:border-[#1A3D2B]"
+            />
+          </div>
+        </div>
+      </div>
+
+      <div className="border-t border-gray-100" />
+
       <div>
         <label className="block text-sm font-600 text-gray-700 mb-1.5">
           Admin notification email

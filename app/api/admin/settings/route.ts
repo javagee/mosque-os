@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getAdminNotificationEmail, getEnableZakat, setSetting, deleteSetting, getTransactionCount, getAnnualAllocation } from '@/lib/settings-store'
+import { getAdminNotificationEmail, getEnableZakat, getSetting, setSetting, deleteSetting, getTransactionCount, getAnnualAllocation, getMosqueProfile } from '@/lib/settings-store'
 
 export const dynamic = 'force-dynamic'
 
 export async function GET() {
+  const mosqueProfile = await getMosqueProfile()
   const year = new Date().getFullYear()
   const [notificationEmail, enableZakat, transactionCount, annualAllocation] = await Promise.all([
     getAdminNotificationEmail(),
@@ -11,15 +12,25 @@ export async function GET() {
     getTransactionCount(year),
     getAnnualAllocation(),
   ])
-  return NextResponse.json({ notificationEmail: notificationEmail ?? '', enableZakat, transactionCount, annualAllocation, year })
+  return NextResponse.json({ notificationEmail: notificationEmail ?? '', enableZakat, transactionCount, annualAllocation, year, mosqueProfile })
 }
 
 export async function PUT(req: NextRequest) {
   const body = await req.json()
-  const { notificationEmail, enableZakat, annualAllocation } = body as { notificationEmail?: string; enableZakat?: boolean; annualAllocation?: number }
+  const { notificationEmail, enableZakat, annualAllocation, mosqueName, mosqueAddress, mosquePhone, mosqueWebsite } = body as {
+    notificationEmail?: string; enableZakat?: boolean; annualAllocation?: number
+    mosqueName?: string; mosqueAddress?: string; mosquePhone?: string; mosqueWebsite?: string
+  }
 
-  if (notificationEmail === undefined && enableZakat === undefined) {
-    return NextResponse.json({ error: 'Nothing to update' }, { status: 400 })
+  // Mosque profile fields
+  for (const [key, val] of [
+    ['mosque_name', mosqueName], ['mosque_address', mosqueAddress],
+    ['mosque_phone', mosquePhone], ['mosque_website', mosqueWebsite],
+  ] as const) {
+    if (val !== undefined) {
+      const trimmed = val.trim()
+      trimmed ? await setSetting(key, trimmed) : await deleteSetting(key)
+    }
   }
 
   if (notificationEmail !== undefined) {

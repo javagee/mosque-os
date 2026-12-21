@@ -27,6 +27,25 @@ export async function deleteSetting(key: string): Promise<void> {
   if (r) await r.del(`settings:${key}`)
 }
 
+// Mosque profile helpers — DB override takes precedence over env vars
+export async function getMosqueProfile(): Promise<{ name: string; address: string; phone: string; website: string }> {
+  const r = await getRedis()
+  const [name, address, phone, website] = r
+    ? await Promise.all([
+        r.get<string>('settings:mosque_name'),
+        r.get<string>('settings:mosque_address'),
+        r.get<string>('settings:mosque_phone'),
+        r.get<string>('settings:mosque_website'),
+      ])
+    : [null, null, null, null]
+  return {
+    name: name ?? process.env.NEXT_PUBLIC_MOSQUE_NAME ?? '',
+    address: address ?? '',
+    phone: phone ?? '',
+    website: website ?? process.env.NEXT_PUBLIC_APP_URL ?? '',
+  }
+}
+
 // Returns the admin notification email: DB override takes precedence over env var
 export async function getAdminNotificationEmail(): Promise<string | null> {
   const stored = await getSetting('admin_notification_email')

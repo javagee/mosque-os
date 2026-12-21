@@ -1,4 +1,4 @@
-import { getAdminNotificationEmail, getEnableZakat, getTransactionCount, getAnnualAllocation } from '@/lib/settings-store'
+import { getAdminNotificationEmail, getEnableZakat, getTransactionCount, getAnnualAllocation, getMosqueProfile } from '@/lib/settings-store'
 import AdminSidebarLayout from '@/components/admin/AdminSidebarLayout'
 import AdminSettingsForm from './AdminSettingsForm'
 
@@ -6,11 +6,12 @@ export const dynamic = 'force-dynamic'
 
 export default async function AdminSettingsPage() {
   const year = new Date().getFullYear()
-  const [notificationEmail, enableZakat, transactionCount, annualAllocation] = await Promise.all([
+  const [notificationEmail, enableZakat, transactionCount, annualAllocation, mosqueProfile] = await Promise.all([
     getAdminNotificationEmail(),
     getEnableZakat(),
     getTransactionCount(year),
     getAnnualAllocation(),
+    getMosqueProfile(),
   ])
   const mosqueName = process.env.NEXT_PUBLIC_MOSQUE_NAME ?? 'Our Mosque'
 
@@ -26,13 +27,11 @@ export default async function AdminSettingsPage() {
 
         <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden max-w-2xl">
           <div className="px-6 py-5 border-b border-gray-100">
-            <h2 className="font-semibold text-gray-800">Notifications</h2>
-            <p className="text-sm text-gray-400 mt-1">
-              Email address that receives alerts when a buyer submits a PayNow payment and it is ready for bank verification.
-            </p>
+            <h2 className="font-semibold text-gray-800">Mosque Profile</h2>
+            <p className="text-sm text-gray-400 mt-1">Basic details about your mosque shown across the platform.</p>
           </div>
           <div className="px-6 py-6">
-            <AdminSettingsForm initialEmail={notificationEmail ?? ''} initialEnableZakat={enableZakat} transactionCount={transactionCount} annualAllocation={annualAllocation} year={year} />
+            <AdminSettingsForm initialEmail={notificationEmail ?? ''} initialEnableZakat={enableZakat} transactionCount={transactionCount} annualAllocation={annualAllocation} year={year} mosqueProfile={mosqueProfile} />
           </div>
         </div>
 
