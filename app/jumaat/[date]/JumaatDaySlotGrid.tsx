@@ -1,0 +1,271 @@
+'use client'
+
+import { useState } from 'react'
+import { useRouter } from 'next/navigation'
+import type { BoardSlot, BoardActivity } from '@/lib/board-store'
+import { BOARD_ACTIVITY_LABELS } from '@/lib/board-store'
+
+function sgd(cents: number) {
+  return new Intl.NumberFormat('en-SG', { style: 'currency', currency: 'SGD', minimumFractionDigits: 0 }).format(cents / 100)
+}
+
+type Step = 'grid' | 'form' | 'paying'
+
+function SlotButton({ slot, loading, onSelect }: { slot: BoardSlot; loading: boolean; onSelect: (s: BoardSlot) => void }) {
+  const isAvail = slot.status === 'AVAILABLE'
+  const isHeld = slot.status === 'HELD'
+  const isFull = slot.status === 'SPONSORED'
+  return (
+    <button
+      disabled={!isAvail || loading}
+      onClick={() => isAvail ? onSelect(slot) : undefined}
+      title={
+        isFull && slot.donor_name && !slot.donor_anonymous ? slot.donor_name :
+        isHeld && slot.hold_expires_at
+          ? `Reserved — releases in ${Math.max(1, Math.ceil((slot.hold_expires_at - Math.floor(Date.now() / 1000)) / 60))} min`
+          : undefined
+      }
+      className={`aspect-square rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-all border
+        ${isFull ? 'bg-[#1A3D2B] border-[#1A3D2B] text-white' : ''}
+        ${isHeld ? 'bg-amber-100 border-amber-300 text-amber-700' : ''}
+        ${isAvail ? 'bg-white border-gray-200 text-[#1A3D2B] hover:border-[#1A3D2B] hover:bg-emerald-50 cursor-pointer' : ''}
+      `}
+    >
+      <span className="text-[9px]">{sgd(slot.amount)}</span>
+      <span>{isFull ? '✓' : isHeld ? '⏱' : '+'}</span>
+    </button>
+  )
+}
+
+export default function JumaatDaySlotGrid({ slots, date }: { slots: BoardSlot[]; date: string }) {
+  const router = useRouter()
+  const [step, setStep] = useState<Step>('grid')
+  const [selected, setSelected] = useState<BoardSlot | null>(null)
+  const [holdToken, setHoldToken] = useState('')
+  const [holdExpiry, setHoldExpiry] = useState(0)
+  const [name, setName] = useState('')
+  const [email, setEmail] = useState('')
+  const [anonymous, setAnonymous] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const [countdown, setCountdown] = useState(0)
+  const [orderRef, setOrderRef] = useState('')
+  const [activeActivity, setActiveActivity] = useState<BoardActivity | 'ALL'>('ALL')
+
+  const activities = [...new Set(slots.map(s => s.activity).filter(Boolean))] as BoardActivity[]
+
+  function startCountdown(expiresAt: number) {
+    const tick = () => {
+      const remaining = Math.max(0, expiresAt - Math.floor(Date.now() / 1000))
+      setCountdown(remaining)
+      if (remaining > 0) setTimeout(tick, 1000)
+    }
+    tick()
+  }
+
+  async function handleSelectSlot(slot: BoardSlot) {
+    setSelected(slot)
+    setLoading(true)
+    setError('')
+    try {
+      const res = await fetch(`/api/jumaat/slots/${slot.id}/hold`, { method: 'POST' })
+      if (!res.ok) {
+        const data = await res.json()
+        setError(data.error ?? 'This slot is no longer available')
+        setSelected(null)
+        return
+      }
+      const data = await res.json()
+      setHoldToken(data.hold_token)
+      setHoldExpiry(data.expires_at)
+      startCountdown(data.expires_at)
+      setStep('form')
+    } catch {
+      setError('Failed to reserve slot. Please try again.')
+      setSelected(null)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  async function handleSubmitClaim(e: React.FormEvent) {
+    e.preventDefault()
+    if (!name.trim() || !email.trim()) { setError('Name and email are required'); return }
+    if (!selected) return
+    setLoading(true)
+    setError('')
+    try {
+      const res = await fetch(`/api/jumaat/slots/${selected.id}/claim`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ hold_token: holdToken, donor_name: name.trim(), donor_email: email.trim(), donor_anonymous: anonymous }),
+      })
+      if (!res.ok) {
+        const data = await res.json()
+        setError(data.error ?? 'Something went wrong')
+        return
+      }
+      const data = await res.json()
+      setOrderRef(data.order_reference)
+      setStep('paying')
+      setTimeout(() => router.push(`/pay/${data.order_reference}`), 2500)
+    } catch {
+      setError('Something went wrong. Please try again.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const visibleSlots = activeActivity === 'ALL' ? slots : slots.filter(s => s.activity === activeActivity)
+  const available = visibleSlots.filter(s => s.status === 'AVAILABLE').length
+  const sponsored = visibleSlots.filter(s => s.status === 'SPONSORED').length
+
+  if (step === 'paying' && orderRef) {
+    return (
+      <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 text-center">
+        <div className="w-10 h-10 rounded-full bg-emerald-100 flex items-center justify-center mx-auto mb-3">
+          <svg className="w-5 h-5 text-emerald-600 animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/>
+          </svg>
+        </div>
+        <p className="font-semibold text-[#1A3D2B] mb-1">Redirecting to PayNow…</p>
+        <p className="text-xs text-gray-400 mb-3">Save this reference for your records:</p>
+        <p className="text-sm font-mono text-[#1A3D2B] font-bold">{orderRef}</p>
+      </div>
+    )
+  }
+
+  if (step === 'form' && selected) {
+    const mins = Math.floor(countdown / 60)
+    const secs = countdown % 60
+    return (
+      <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
+        <div className="flex items-center gap-3 mb-4">
+          <button onClick={() => { setStep('grid'); setSelected(null) }} className="text-gray-400 hover:text-gray-600 text-lg">←</button>
+          <div>
+            <p className="text-xs text-gray-400">Reserved for</p>
+            <p className="font-bold text-[#1A3D2B] tabular-nums">{mins}:{String(secs).padStart(2, '0')}</p>
+          </div>
+          <div className="ml-auto text-right">
+            <p className="text-xs text-gray-400">{selected.activity ? BOARD_ACTIVITY_LABELS[selected.activity] : ''}</p>
+            <p className="font-bold text-[#1A3D2B]">{sgd(selected.amount)}</p>
+          </div>
+        </div>
+
+        {countdown === 0 && (
+          <div className="bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 text-sm text-amber-800 mb-3">
+            Your hold expired. Please select another slot.
+          </div>
+        )}
+
+        <form onSubmit={handleSubmitClaim} className="space-y-3">
+          <div>
+            <label className="block text-xs font-semibold text-gray-500 mb-1">Your name</label>
+            <input
+              type="text"
+              value={name}
+              onChange={e => setName(e.target.value)}
+              placeholder="Ahmad bin Abdullah"
+              className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A3D2B]/20 focus:border-[#1A3D2B]"
+              required
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-gray-500 mb-1">Email</label>
+            <input
+              type="email"
+              value={email}
+              onChange={e => setEmail(e.target.value)}
+              placeholder="ahmad@email.com"
+              className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A3D2B]/20 focus:border-[#1A3D2B]"
+              required
+            />
+          </div>
+          <label className="flex items-center gap-3 cursor-pointer">
+            <div
+              onClick={() => setAnonymous(a => !a)}
+              className={`w-10 h-5 rounded-full transition-colors flex-shrink-0 ${anonymous ? 'bg-[#1A3D2B]' : 'bg-gray-200'}`}
+            >
+              <div className={`w-4 h-4 bg-white rounded-full m-0.5 transition-transform ${anonymous ? 'translate-x-5' : 'translate-x-0'}`} />
+            </div>
+            <span className="text-sm text-gray-600">Show as Anonymous on the board</span>
+          </label>
+
+          {error && <p className="text-sm text-red-600 bg-red-50 px-3 py-2 rounded-lg">{error}</p>}
+
+          <button
+            type="submit"
+            disabled={loading || countdown === 0}
+            className="w-full py-3.5 bg-[#1A3D2B] text-white font-bold rounded-xl hover:bg-[#2D6A4F] disabled:opacity-40 transition-colors"
+          >
+            {loading ? 'Preparing payment…' : `Continue to PayNow · ${sgd(selected.amount)}`}
+          </button>
+          <p className="text-center text-xs text-gray-400">Payment instructions will appear on the next page.</p>
+        </form>
+      </div>
+    )
+  }
+
+  return (
+    <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
+      <div className="flex items-center justify-between mb-3">
+        <div>
+          <h3 className="font-bold text-[#1A3D2B] text-sm">Sponsorship Slots</h3>
+          <p className="text-xs text-gray-400 mt-0.5">
+            {available} available · {sponsored} sponsored
+          </p>
+        </div>
+        <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${available > 0 ? 'bg-emerald-100 text-emerald-700' : 'bg-gray-100 text-gray-500'}`}>
+          {available > 0 ? 'Open' : 'Full'}
+        </span>
+      </div>
+
+      {/* Activity filter tabs */}
+      {activities.length > 1 && (
+        <div className="flex gap-1.5 mb-3 flex-wrap">
+          {(['ALL', ...activities] as const).map(a => (
+            <button
+              key={a}
+              onClick={() => setActiveActivity(a)}
+              className={`px-3 py-1 text-xs font-semibold rounded-full transition-colors ${activeActivity === a ? 'bg-[#1A3D2B] text-white' : 'bg-gray-100 text-gray-500 hover:bg-gray-200'}`}
+            >
+              {a === 'ALL' ? 'All' : BOARD_ACTIVITY_LABELS[a]}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {error && <p className="text-sm text-red-600 bg-red-50 px-3 py-2 rounded-lg mb-3">{error}</p>}
+
+      {/* Slot grid grouped by activity */}
+      {activities.length > 1 && activeActivity === 'ALL'
+        ? activities.map(act => {
+            const group = slots.filter(s => s.activity === act)
+            if (!group.length) return null
+            return (
+              <div key={act} className="mb-3">
+                <p className="text-xs font-semibold text-gray-500 mb-1.5">
+                  {BOARD_ACTIVITY_LABELS[act]}
+                </p>
+                <div className="grid grid-cols-5 gap-1.5">
+                  {group.map(slot => <SlotButton key={slot.id} slot={slot} loading={loading} onSelect={handleSelectSlot} />)}
+                </div>
+              </div>
+            )
+          })
+        : (
+          <div className="grid grid-cols-5 gap-1.5">
+            {visibleSlots.map(slot => <SlotButton key={slot.id} slot={slot} loading={loading} onSelect={handleSelectSlot} />)}
+          </div>
+        )
+      }
+
+      <div className="flex flex-wrap gap-x-4 gap-y-1 mt-3">
+        <span className="text-[10px] text-gray-400 flex items-center gap-1"><span className="inline-block w-3 h-3 rounded bg-white border border-gray-200" />Available</span>
+        <span className="text-[10px] text-gray-400 flex items-center gap-1"><span className="inline-block w-3 h-3 rounded bg-amber-100 border border-amber-300" />Reserved (15 min)</span>
+        <span className="text-[10px] text-gray-400 flex items-center gap-1"><span className="inline-block w-3 h-3 rounded bg-[#1A3D2B]" />Sponsored</span>
+      </div>
+      <p className="text-xs text-gray-400 mt-1.5">Select an available slot to sponsor. Each slot is held for 15 minutes while you complete payment.</p>
+    </div>
+  )
+}
