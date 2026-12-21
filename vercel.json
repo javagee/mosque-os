@@ -3,6 +3,10 @@
     {
       "path": "/api/cron/ramadan-holds",
       "schedule": "0 0 * * *"
+    },
+    {
+      "path": "/api/cron/jumaat-holds",
+      "schedule": "*/5 * * * *"
     }
   ]
 }
