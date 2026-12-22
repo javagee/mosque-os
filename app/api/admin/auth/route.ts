@@ -15,23 +15,30 @@ export async function POST(req: NextRequest) {
 
   const { username, password } = await req.json() as { username: string; password: string }
 
-  const validUser = process.env.ADMIN_USERNAME ?? 'admin'
-  const validPass = process.env.ADMIN_PASSWORD
+  // Super admin check (optional — only active when SUPER_ADMIN_USERNAME is set)
+  const superUser = process.env.SUPER_ADMIN_USERNAME
+  const superPass = process.env.SUPER_ADMIN_PASSWORD
+  const isSuperAdmin = !!(superUser && superPass && username === superUser && password === superPass)
 
-  if (!validPass) {
-    return NextResponse.json({ error: 'Admin credentials not configured' }, { status: 503 })
-  }
-  if (username !== validUser || password !== validPass) {
-    return NextResponse.json(
-      { error: 'Incorrect username or password', attemptsRemaining: remaining },
-      { status: 401 }
-    )
+  if (!isSuperAdmin) {
+    const validUser = process.env.ADMIN_USERNAME ?? 'admin'
+    const validPass = process.env.ADMIN_PASSWORD
+    if (!validPass) {
+      return NextResponse.json({ error: 'Admin credentials not configured' }, { status: 503 })
+    }
+    if (username !== validUser || password !== validPass) {
+      return NextResponse.json(
+        { error: 'Incorrect username or password', attemptsRemaining: remaining },
+        { status: 401 }
+      )
+    }
   }
 
   await clearRateLimit(rlKey)
 
-  const res = NextResponse.json({ success: true })
-  res.cookies.set(COOKIE, 'authenticated', {
+  const role = isSuperAdmin ? 'superadmin' : 'authenticated'
+  const res = NextResponse.json({ success: true, role })
+  res.cookies.set(COOKIE, role, {
     httpOnly: true,
     sameSite: 'lax',
     secure: process.env.NODE_ENV === 'production',

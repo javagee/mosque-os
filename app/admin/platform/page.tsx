@@ -8,7 +8,10 @@ import { listTenants } from '@/lib/tenant-store'
 
 export default async function PlatformPage() {
   const jar = await cookies()
-  if (!jar.get('admin_auth')?.value) redirect('/admin/login')
+  const role = jar.get('admin_auth')?.value
+  if (!role) redirect('/admin/login')
+  // Regular mosque admins don't have access to multi-tenancy management
+  if (role !== 'superadmin') redirect('/admin')
 
   const tenants = await listTenants()
 

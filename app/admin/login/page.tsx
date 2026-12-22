@@ -31,7 +31,10 @@ function LoginForm() {
         body: JSON.stringify({ username: username.trim(), password }),
       })
       if (res.ok) {
-        router.push(from)
+        const data = await res.json()
+        // Super admin goes to Platform, mosque admin goes to dashboard
+        const dest = from !== '/admin' ? from : data.role === 'superadmin' ? '/admin/platform' : '/admin'
+        router.push(dest)
       } else {
         const data = await res.json()
         setError(data.error ?? 'Incorrect credentials')

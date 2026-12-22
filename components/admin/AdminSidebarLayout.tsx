@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 
 const NAV = [
   {
@@ -167,12 +167,14 @@ function SidebarContents({
   signingOut,
   handleSignOut,
   onNavClick,
+  isSuperAdmin,
 }: {
   name: string
   isActive: (href: string) => boolean
   signingOut: boolean
   handleSignOut: () => void
   onNavClick?: () => void
+  isSuperAdmin?: boolean
 }) {
   return (
     <>
@@ -191,7 +193,7 @@ function SidebarContents({
       </div>
 
       <nav className="flex-1 px-3 py-4 space-y-0.5 overflow-y-auto">
-        {NAV.map(item => {
+        {NAV.filter(item => item.href !== '/admin/platform' || isSuperAdmin).map(item => {
           const active = isActive(item.href)
           return (
             <Link
@@ -255,7 +257,14 @@ export default function AdminSidebarLayout({
   const router = useRouter()
   const [signingOut, setSigningOut] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
+  const [isSuperAdmin, setIsSuperAdmin] = useState(false)
   const name = mosqueName ?? 'Mosque'
+
+  useEffect(() => {
+    fetch('/api/admin/me').then(r => r.ok ? r.json() : null).then(d => {
+      if (d?.role === 'superadmin') setIsSuperAdmin(true)
+    }).catch(() => {})
+  }, [])
 
   async function handleSignOut() {
     setSigningOut(true)
@@ -278,6 +287,7 @@ export default function AdminSidebarLayout({
           isActive={isActive}
           signingOut={signingOut}
           handleSignOut={handleSignOut}
+          isSuperAdmin={isSuperAdmin}
         />
       </aside>
 
@@ -330,6 +340,7 @@ export default function AdminSidebarLayout({
               signingOut={signingOut}
               handleSignOut={handleSignOut}
               onNavClick={() => setDrawerOpen(false)}
+              isSuperAdmin={isSuperAdmin}
             />
           </div>
         </div>
