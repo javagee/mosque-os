@@ -270,12 +270,45 @@ export interface EventRegistration {
 
 // ── Facility Booking ──────────────────────────────────────────────────────────
 
+export type FacilityType = 'hall' | 'classroom' | 'meeting_room' | 'nikah_venue' | 'outdoor' | 'other'
+
+export const FACILITY_TYPES: { value: FacilityType; label: string }[] = [
+  { value: 'hall',         label: 'Hall' },
+  { value: 'classroom',    label: 'Classroom' },
+  { value: 'meeting_room', label: 'Meeting Room' },
+  { value: 'nikah_venue',  label: 'Nikah Venue' },
+  { value: 'outdoor',      label: 'Outdoor' },
+  { value: 'other',        label: 'Other' },
+]
+
+export const FACILITY_AMENITIES = [
+  'Air-conditioning', 'Fans', 'Wi-Fi', 'Power points', 'PA system',
+  'Projector & screen', 'Toilets', 'Lift / ramp access',
+  'Prayer & ablution access', 'Pantry / kitchen', 'Parking',
+  'Waste bins', 'Emergency exits', 'First aid kit',
+]
+
+export const BOOKING_PURPOSES = [
+  'Nikah / Wedding', 'Religious programme', 'Education / class',
+  'Community event', 'Youth programme', 'Senior programme',
+  'Health & wellness', 'NGO / charity', 'Corporate', 'Private function',
+  'Meetings', 'Internal mosque use', 'Other',
+]
+
 export interface Facility {
   id: string
   name: string
+  type?: FacilityType
   description?: string
+  building?: string
+  level?: string
+  room?: string
   capacity?: number
   image_url?: string
+  amenities?: string[]
+  open_time?: string        // HH:MM e.g. '08:00'
+  close_time?: string       // HH:MM e.g. '22:00'
+  min_notice_hours?: number // minimum hours before booking start
   active: boolean
   created_at: string
 }
@@ -292,7 +325,8 @@ export interface FacilityBooking {
   organizer_email: string
   organizer_phone?: string
   pax?: number
-  status: 'pending' | 'confirmed' | 'rejected'
+  special_requirements?: string
+  status: 'pending' | 'confirmed' | 'rejected' | 'cancelled'
   admin_notes?: string
   created_at: string
 }

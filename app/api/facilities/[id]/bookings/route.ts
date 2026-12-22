@@ -19,9 +19,29 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (!facility || !facility.active) return NextResponse.json({ error: 'Facility not found' }, { status: 404 })
 
   const body = await req.json()
-  const { date, start_time, end_time, purpose, organizer_name, organizer_email, organizer_phone, pax } = body
+  const { date, start_time, end_time, purpose, organizer_name, organizer_email, organizer_phone, pax, special_requirements } = body
   if (!date || !start_time || !end_time || !purpose || !organizer_name || !organizer_email) {
     return NextResponse.json({ error: 'Missing required fields' }, { status: 400 })
+  }
+
+  // Validate min notice
+  if (facility.min_notice_hours) {
+    const bookingStart = new Date(`${date}T${start_time}:00`)
+    const hoursUntil = (bookingStart.getTime() - Date.now()) / 36e5
+    if (hoursUntil < facility.min_notice_hours) {
+      return NextResponse.json({ error: `Minimum ${facility.min_notice_hours} hours notice required` }, { status: 400 })
+    }
+  }
+
+  // Validate within operating hours
+  if (facility.open_time && start_time < facility.open_time) {
+    return NextResponse.json({ error: `Facility opens at ${facility.open_time}` }, { status: 400 })
+  }
+  if (facility.close_time && end_time > facility.close_time) {
+    return NextResponse.json({ error: `Facility closes at ${facility.close_time}` }, { status: 400 })
+  }
+  if (end_time <= start_time) {
+    return NextResponse.json({ error: 'End time must be after start time' }, { status: 400 })
   }
 
   const booking: FacilityBooking = {
@@ -36,6 +56,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     organizer_email,
     organizer_phone: organizer_phone || undefined,
     pax: pax || undefined,
+    special_requirements: special_requirements || undefined,
     status: 'pending',
     created_at: new Date().toISOString(),
   }

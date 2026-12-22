@@ -98,6 +98,11 @@ export async function getPendingBookings(): Promise<FacilityBooking[]> {
   return [...memBookings.values()].filter(b => b.status === 'pending')
 }
 
+export async function getBookingsByEmail(email: string): Promise<FacilityBooking[]> {
+  const all = await getAllBookings()
+  return all.filter(b => b.organizer_email.toLowerCase() === email.toLowerCase())
+}
+
 export async function getFacilityBookingsForDate(facilityId: string, date: string): Promise<FacilityBooking[]> {
   const r = await getRedis()
   if (r) {

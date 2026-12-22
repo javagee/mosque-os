@@ -8,8 +8,8 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   const booking = await getBooking(id)
   if (!booking) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   const { status, admin_notes } = await req.json()
-  if (!['confirmed', 'rejected'].includes(status)) {
-    return NextResponse.json({ error: 'status must be confirmed or rejected' }, { status: 400 })
+  if (!['confirmed', 'rejected', 'cancelled'].includes(status)) {
+    return NextResponse.json({ error: 'status must be confirmed, rejected or cancelled' }, { status: 400 })
   }
   const updated = { ...booking, status, admin_notes: admin_notes || booking.admin_notes }
   await saveBooking(updated)

@@ -2,6 +2,7 @@
 
 import { useState, useRef } from 'react'
 import type { Facility, FacilityBooking } from '@/types'
+import { FACILITY_TYPES, FACILITY_AMENITIES } from '@/types'
 
 async function uploadImage(file: File): Promise<string> {
   const fd = new FormData()
@@ -20,17 +21,26 @@ const STATUS_STYLES: Record<string, string> = {
   pending: 'bg-amber-100 text-amber-700',
   confirmed: 'bg-green-100 text-green-700',
   rejected: 'bg-red-100 text-red-600',
+  cancelled: 'bg-gray-100 text-gray-500',
 }
 
 function CreateFacilityForm({ onCreated }: { onCreated: (f: Facility) => void }) {
-  const [form, setForm] = useState({ name: '', description: '', capacity: '', image_url: '' })
+  const EMPTY_FORM = { name: '', type: '', description: '', building: '', level: '', room: '', capacity: '', image_url: '', open_time: '', close_time: '', min_notice_hours: '', amenities: [] as string[] }
+  const [form, setForm] = useState(EMPTY_FORM)
   const [loading, setLoading] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
 
-  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
+  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
     setForm(f => ({ ...f, [k]: e.target.value }))
+
+  function toggleAmenity(a: string) {
+    setForm(f => ({
+      ...f,
+      amenities: f.amenities.includes(a) ? f.amenities.filter(x => x !== a) : [...f.amenities, a],
+    }))
+  }
 
   async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
@@ -59,15 +69,23 @@ function CreateFacilityForm({ onCreated }: { onCreated: (f: Facility) => void })
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name: form.name,
-          description: form.description,
+          type: form.type || undefined,
+          description: form.description || undefined,
+          building: form.building || undefined,
+          level: form.level || undefined,
+          room: form.room || undefined,
           capacity: form.capacity ? Number(form.capacity) : undefined,
           image_url: form.image_url || undefined,
+          amenities: form.amenities.length ? form.amenities : undefined,
+          open_time: form.open_time || undefined,
+          close_time: form.close_time || undefined,
+          min_notice_hours: form.min_notice_hours ? Number(form.min_notice_hours) : undefined,
         }),
       })
       const data = await res.json()
       if (!res.ok) { setError(data.error ?? 'Failed'); return }
       onCreated(data)
-      setForm({ name: '', description: '', capacity: '', image_url: '' })
+      setForm(EMPTY_FORM)
     } catch {
       setError('Network error')
     } finally {
@@ -78,18 +96,21 @@ function CreateFacilityForm({ onCreated }: { onCreated: (f: Facility) => void })
   return (
     <form onSubmit={handleSubmit} className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 space-y-4">
       <h2 className="font-bold text-[#1A3D2B] text-base">Add facility</h2>
+
       <div className="grid grid-cols-2 gap-4">
         <div>
           <label className="block text-xs font-semibold text-gray-600 mb-1.5">Name *</label>
-          <input value={form.name} onChange={set('name')}
+          <input required value={form.name} onChange={set('name')}
             className="w-full px-3 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-[#1A3D2B]"
             placeholder="Prayer Hall" />
         </div>
         <div>
-          <label className="block text-xs font-semibold text-gray-600 mb-1.5">Capacity (pax)</label>
-          <input type="number" min={1} value={form.capacity} onChange={set('capacity')}
-            className="w-full px-3 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-[#1A3D2B]"
-            placeholder="e.g. 200" />
+          <label className="block text-xs font-semibold text-gray-600 mb-1.5">Type</label>
+          <select value={form.type} onChange={set('type')}
+            className="w-full px-3 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-[#1A3D2B]">
+            <option value="">Select type…</option>
+            {FACILITY_TYPES.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
+          </select>
         </div>
         <div className="col-span-2">
           <label className="block text-xs font-semibold text-gray-600 mb-1.5">Description</label>
@@ -97,6 +118,67 @@ function CreateFacilityForm({ onCreated }: { onCreated: (f: Facility) => void })
             className="w-full px-3 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-[#1A3D2B]"
             placeholder="Brief description" />
         </div>
+        <div>
+          <label className="block text-xs font-semibold text-gray-600 mb-1.5">Building</label>
+          <input value={form.building} onChange={set('building')}
+            className="w-full px-3 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-[#1A3D2B]"
+            placeholder="Main Block" />
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <div>
+            <label className="block text-xs font-semibold text-gray-600 mb-1.5">Level</label>
+            <input value={form.level} onChange={set('level')}
+              className="w-full px-3 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-[#1A3D2B]"
+              placeholder="L2" />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-gray-600 mb-1.5">Room</label>
+            <input value={form.room} onChange={set('room')}
+              className="w-full px-3 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-[#1A3D2B]"
+              placeholder="R-01" />
+          </div>
+        </div>
+        <div>
+          <label className="block text-xs font-semibold text-gray-600 mb-1.5">Capacity (pax)</label>
+          <input type="number" min={1} value={form.capacity} onChange={set('capacity')}
+            className="w-full px-3 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-[#1A3D2B]"
+            placeholder="e.g. 200" />
+        </div>
+        <div>
+          <label className="block text-xs font-semibold text-gray-600 mb-1.5">Min notice (hours)</label>
+          <input type="number" min={0} value={form.min_notice_hours} onChange={set('min_notice_hours')}
+            className="w-full px-3 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-[#1A3D2B]"
+            placeholder="e.g. 48" />
+        </div>
+        <div>
+          <label className="block text-xs font-semibold text-gray-600 mb-1.5">Opens</label>
+          <input type="time" value={form.open_time} onChange={set('open_time')}
+            className="w-full px-3 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-[#1A3D2B]" />
+        </div>
+        <div>
+          <label className="block text-xs font-semibold text-gray-600 mb-1.5">Closes</label>
+          <input type="time" value={form.close_time} onChange={set('close_time')}
+            className="w-full px-3 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-[#1A3D2B]" />
+        </div>
+      </div>
+
+      <div>
+        <label className="block text-xs font-semibold text-gray-600 mb-2">Amenities included</label>
+        <div className="flex flex-wrap gap-2">
+          {FACILITY_AMENITIES.map(a => (
+            <button key={a} type="button" onClick={() => toggleAmenity(a)}
+              className={`px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${
+                form.amenities.includes(a)
+                  ? 'bg-[#1A3D2B] text-white border-[#1A3D2B]'
+                  : 'bg-white text-gray-600 border-gray-200 hover:border-[#1A3D2B]'
+              }`}>
+              {a}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-4">
         <div className="col-span-2">
           <label className="block text-xs font-semibold text-gray-600 mb-1.5">Facility Image</label>
 
