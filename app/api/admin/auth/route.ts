@@ -21,6 +21,7 @@ export async function POST(req: NextRequest) {
   const superPass = process.env.SUPER_ADMIN_PASSWORD
   const isSuperAdmin = !!(superUser && superPass && username === superUser && password === superPass)
 
+  let tenantId: string | null = null
   if (!isSuperAdmin) {
     const validUser = process.env.ADMIN_USERNAME ?? 'admin'
     const validPass = process.env.ADMIN_PASSWORD
@@ -34,6 +35,7 @@ export async function POST(req: NextRequest) {
           { status: 401 }
         )
       }
+      tenantId = tenant.id
     }
   }
 
@@ -41,18 +43,19 @@ export async function POST(req: NextRequest) {
 
   const role = isSuperAdmin ? 'superadmin' : 'authenticated'
   const res = NextResponse.json({ success: true, role })
-  res.cookies.set(COOKIE, role, {
-    httpOnly: true,
-    sameSite: 'lax',
-    secure: process.env.NODE_ENV === 'production',
-    maxAge: MAX_AGE,
-    path: '/',
-  })
+  const cookieOpts = { httpOnly: true, sameSite: 'lax' as const, secure: process.env.NODE_ENV === 'production', maxAge: MAX_AGE, path: '/' }
+  res.cookies.set(COOKIE, role, cookieOpts)
+  if (tenantId) {
+    res.cookies.set('admin_tenant_id', tenantId, cookieOpts)
+  } else {
+    res.cookies.delete('admin_tenant_id')
+  }
   return res
 }
 
 export async function DELETE() {
   const res = NextResponse.json({ success: true })
   res.cookies.delete(COOKIE)
+  res.cookies.delete('admin_tenant_id')
   return res
 }

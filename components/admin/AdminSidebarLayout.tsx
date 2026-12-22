@@ -4,7 +4,8 @@ import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useState, useEffect } from 'react'
 
-const NAV = [
+// moduleId: undefined = always visible; string = only shown when that module is enabled for the tenant
+const NAV: { label: string; href: string; moduleId?: string; icon: React.ReactNode }[] = [
   {
     label: 'Dashboard',
     href: '/admin',
@@ -17,6 +18,7 @@ const NAV = [
   {
     label: 'Finance & Donations',
     href: '/admin/finance',
+    moduleId: 'finance',
     icon: (
       <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
@@ -26,6 +28,7 @@ const NAV = [
   {
     label: 'Campaigns',
     href: '/admin/campaigns',
+    moduleId: 'finance',
     icon: (
       <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
@@ -35,6 +38,7 @@ const NAV = [
   {
     label: 'Ramadan Board',
     href: '/admin/ramadan',
+    moduleId: 'ramadan',
     icon: (
       <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
         <path d="M12 3a9 9 0 100 18A9 9 0 0012 3zm0 2a7 7 0 010 14 7 7 0 010-14zm3.5 1.5a5.5 5.5 0 00-5.5 5.5 5.5 5.5 0 005.5 5.5 5.5 5.5 0 001-.09A5.5 5.5 0 0112 20.5 5.5 5.5 0 016.5 15 5.5 5.5 0 0112 9.5a5.5 5.5 0 011-.09 5.5 5.5 0 002.5.09z"/>
@@ -44,6 +48,7 @@ const NAV = [
   {
     label: 'Jumaat Board',
     href: '/admin/jumaat',
+    moduleId: 'jumaat',
     icon: (
       <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
@@ -53,6 +58,7 @@ const NAV = [
   {
     label: 'Al-Lawh LMS',
     href: '/admin/lawh',
+    moduleId: 'lawh',
     icon: (
       <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
@@ -62,6 +68,7 @@ const NAV = [
   {
     label: 'Jemaah',
     href: '/admin/jemaah',
+    moduleId: 'jemaah',
     icon: (
       <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
@@ -71,6 +78,7 @@ const NAV = [
   {
     label: 'Events',
     href: '/admin/events',
+    moduleId: 'events',
     icon: (
       <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
@@ -80,6 +88,7 @@ const NAV = [
   {
     label: 'Facilities',
     href: '/admin/facilities',
+    moduleId: 'events',
     icon: (
       <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
@@ -89,6 +98,7 @@ const NAV = [
   {
     label: 'Sadaqah',
     href: '/admin/sadaqah',
+    moduleId: 'sadaqah',
     icon: (
       <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M12 8v13m0-13V6a2 2 0 112 2h-2zm0 0V5.5A2.5 2.5 0 109.5 8H12zm-7 4h14M5 12a2 2 0 110-4h14a2 2 0 110 4M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7" />
@@ -98,6 +108,7 @@ const NAV = [
   {
     label: 'Waqf',
     href: '/admin/waqf',
+    moduleId: 'waqf',
     icon: (
       <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -107,6 +118,7 @@ const NAV = [
   {
     label: 'Beneficiaries',
     href: '/admin/beneficiaries',
+    moduleId: 'finance',
     icon: (
       <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
@@ -116,6 +128,7 @@ const NAV = [
   {
     label: 'Qurbani',
     href: '/admin/qurbani',
+    moduleId: 'qurbani',
     icon: (
       <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
@@ -134,6 +147,7 @@ const NAV = [
   {
     label: 'Settlement',
     href: '/admin/settlements',
+    moduleId: 'finance',
     icon: (
       <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z" />
@@ -168,6 +182,7 @@ function SidebarContents({
   handleSignOut,
   onNavClick,
   isSuperAdmin,
+  enabledModules,
 }: {
   name: string
   isActive: (href: string) => boolean
@@ -175,6 +190,7 @@ function SidebarContents({
   handleSignOut: () => void
   onNavClick?: () => void
   isSuperAdmin?: boolean
+  enabledModules?: string[] | null
 }) {
   return (
     <>
@@ -193,7 +209,11 @@ function SidebarContents({
       </div>
 
       <nav className="flex-1 px-3 py-4 space-y-0.5 overflow-y-auto">
-        {NAV.filter(item => item.href !== '/admin/platform' || isSuperAdmin).map(item => {
+        {NAV.filter(item => {
+          if (item.href === '/admin/platform') return isSuperAdmin
+          if (item.moduleId && enabledModules) return enabledModules.includes(item.moduleId)
+          return true
+        }).map(item => {
           const active = isActive(item.href)
           return (
             <Link
@@ -258,11 +278,16 @@ export default function AdminSidebarLayout({
   const [signingOut, setSigningOut] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [isSuperAdmin, setIsSuperAdmin] = useState(false)
-  const name = mosqueName ?? 'Mosque'
+  const [tenantName, setTenantName] = useState<string | null>(null)
+  const [enabledModules, setEnabledModules] = useState<string[] | null>(null)
+  const name = tenantName ?? mosqueName ?? 'Mosque'
 
   useEffect(() => {
     fetch('/api/admin/me').then(r => r.ok ? r.json() : null).then(d => {
-      if (d?.role === 'superadmin') setIsSuperAdmin(true)
+      if (!d) return
+      if (d.role === 'superadmin') setIsSuperAdmin(true)
+      if (d.mosqueName) setTenantName(d.mosqueName)
+      if (d.enabledModules) setEnabledModules(d.enabledModules)
     }).catch(() => {})
   }, [])
 
@@ -288,6 +313,7 @@ export default function AdminSidebarLayout({
           signingOut={signingOut}
           handleSignOut={handleSignOut}
           isSuperAdmin={isSuperAdmin}
+          enabledModules={enabledModules}
         />
       </aside>
 
@@ -341,6 +367,7 @@ export default function AdminSidebarLayout({
               handleSignOut={handleSignOut}
               onNavClick={() => setDrawerOpen(false)}
               isSuperAdmin={isSuperAdmin}
+              enabledModules={enabledModules}
             />
           </div>
         </div>
