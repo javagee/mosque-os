@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { checkRateLimit, clearRateLimit } from '@/lib/rate-limit'
+import { findTenantByCredentials } from '@/lib/tenant-store'
 
 const COOKIE = 'admin_auth'
 const MAX_AGE = 60 * 60 * 8 // 8 hours
@@ -23,14 +24,16 @@ export async function POST(req: NextRequest) {
   if (!isSuperAdmin) {
     const validUser = process.env.ADMIN_USERNAME ?? 'admin'
     const validPass = process.env.ADMIN_PASSWORD
-    if (!validPass) {
-      return NextResponse.json({ error: 'Admin credentials not configured' }, { status: 503 })
-    }
-    if (username !== validUser || password !== validPass) {
-      return NextResponse.json(
-        { error: 'Incorrect username or password', attemptsRemaining: remaining },
-        { status: 401 }
-      )
+    const isEnvAdmin = validPass && username === validUser && password === validPass
+    if (!isEnvAdmin) {
+      // Fall back to tenant credentials stored in Redis by super admin
+      const tenant = await findTenantByCredentials(username, password)
+      if (!tenant) {
+        return NextResponse.json(
+          { error: 'Incorrect username or password', attemptsRemaining: remaining },
+          { status: 401 }
+        )
+      }
     }
   }
 

@@ -101,6 +101,11 @@ export async function updateTenant(id: string, data: Partial<Omit<Tenant, 'id' |
   return updated
 }
 
+export async function findTenantByCredentials(username: string, password: string): Promise<Tenant | null> {
+  const tenants = await listTenants()
+  return tenants.find(t => t.admin_username === username && t.admin_password === password) ?? null
+}
+
 export async function deleteTenant(id: string): Promise<void> {
   const r = await getRedis()
   if (!r) return
