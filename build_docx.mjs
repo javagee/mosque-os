@@ -7,7 +7,7 @@ import {
 import { readFileSync, writeFileSync, existsSync } from 'fs'
 
 const SHOTS_DIR = '/private/tmp/claude-501/-Users-javagee-Documents-dev-community/screenshots'
-const OUT = '/Users/javagee/Documents/dev/community/mosque-os/IMARA_User_Guide v2.docx'
+const OUT = '/Users/javagee/Documents/dev/community/mosque-os/IMARA_User_Guide v3.docx'
 const GREEN = '1A3D2B'
 const GOLD = 'C9A84C'
 const LIGHT_GREEN = 'E8F0EC'
@@ -156,7 +156,7 @@ function coverPage() {
     new Paragraph({
       alignment: AlignmentType.CENTER,
       spacing: { before: 0, after: 80 },
-      children: [new TextRun({ text: 'Version 2.0 · December 2026', size: 22, color: '888888', font: 'Calibri' })],
+      children: [new TextRun({ text: 'Version 3.0 · December 2026', size: 22, color: '888888', font: 'Calibri' })],
     }),
     new Paragraph({
       alignment: AlignmentType.CENTER,
@@ -427,20 +427,73 @@ const sections = [
   ...screenshot('j03-admin-jumaat-fridays.png', 'Figure 26 — Admin: Upcoming Fridays table with status badges and slot counts'),
   pageBreak(),
 
-  // ─── 10. WAQF ────────────────────────────────────────────────────────────
-  heading1('10. Waqf (Endowment)'),
+  // ─── 10. FACILITIES BOOKING ──────────────────────────────────────────────
+  heading1('10. Facilities Booking'),
+  body('The Facilities Booking module allows the mosque community to discover and reserve mosque spaces — prayer halls, classrooms, function rooms, outdoor areas, and more. Members submit booking requests online; the admin reviews and approves or rejects them. All bookings are traceable by email without requiring an account.'),
+
+  heading2('10.1 Public Facilities Listing (/facilities)'),
+  body('The public facilities page lists all active mosque spaces. Each card shows the facility name, type badge, location, capacity, and a "Book" link. Visitors can browse all available facilities at a glance.'),
+  ...screenshot('f01-facilities-listing.png', 'Figure 27 — Public facilities listing: Nikah Venue, Classroom, Jabal Uhud Hall'),
+
+  heading2('10.2 Facility Detail & Booking Form (/facilities/{id})'),
+  body('Clicking a facility opens its detail page, showing the full description, type, building/level/room location, included amenities, capacity, operating hours, and minimum advance notice required.'),
+  body('The booking form guides the visitor through the request in a clear flow:'),
+  bullet('Purpose — select from 13 activity types (Nikah/Wedding, Funeral Prayers, Seminar, Classes, etc.)'),
+  bullet('Date — earliest selectable date enforced by the minimum notice rule'),
+  bullet('Start and end time — bounded by the facility\'s operating hours'),
+  bullet('Number of pax — optional estimated attendance'),
+  bullet('Organizer name, email, and phone'),
+  bullet('Special requirements — wheelchair access, extra seating, AV needs, etc.'),
+  ...screenshot('f02-facility-detail.png', 'Figure 28 — Facility detail: Nikah Venue with amenities, operating hours, and booking form'),
+
+  heading3('Review step:'),
+  body('Before submitting, the form presents a full summary of all details entered. The organiser can go back to edit or confirm and submit. On successful submission, a booking reference (BKG-XXXXXX) is displayed with a link to the tracking page.'),
+  note('All submitted bookings start with status Pending Review. The mosque admin approves or rejects them from the admin panel. Confirmation is typically within 24 hours.'),
+
+  heading2('10.3 Track My Booking (/facilities/track)'),
+  body('Any member can check their booking status without an account. Enter the email address used when booking (and optionally the booking reference) to view all matching bookings.'),
+  ...screenshot('f04-facilities-track.png', 'Figure 29 — Track My Booking: status cards with admin notes and cancel option'),
+
+  heading3('Status indicators:'),
+  bullet('Pending Review (amber) — submitted, awaiting mosque admin decision'),
+  bullet('Confirmed (green) — approved; proceed with the booking'),
+  bullet('Not approved (red) — rejected; check admin notes for the reason'),
+  bullet('Cancelled (grey) — cancelled by the organiser'),
+  body('For bookings still in Pending Review, a "Cancel this request" link is shown so the organiser can withdraw the booking without contacting the mosque.'),
+  note('Admin notes (e.g. reason for rejection or additional instructions) are shown directly on the status card, so the organiser is fully informed.'),
+
+  heading2('10.4 Admin Facilities Panel (/admin/facilities)'),
+  body('The admin panel is the control centre for all facility and booking management. It has three sections:'),
+  bullet('Add facility — create a new bookable space with all details'),
+  bullet('All bookings — a live table of every booking request across all facilities'),
+  bullet('Facilities list — manage, edit, or deactivate existing facilities'),
+  ...screenshot('f05-admin-facilities.png', 'Figure 30 — Admin Facilities panel: booking table and facility list'),
+
+  heading3('Adding a facility:'),
+  body('Fill in the name, type (Prayer Hall, Function Room, Classroom, etc.), building/level/room, capacity, operating hours, minimum notice period, and tick any included amenities. Upload a facility photo or paste a public image URL. Click Add facility to publish it immediately on the public listing.'),
+
+  heading3('Managing bookings:'),
+  body('The booking table shows each request with facility name, date, time, purpose, organizer, and current status. Click on a booking to open the review panel where the admin can:'),
+  bullet('Confirm — approve the booking (organizer receives confirmation)'),
+  bullet('Reject — decline and add a note explaining the reason'),
+  bullet('Add admin notes — attach instructions visible to the organizer on the tracking page'),
+  note('Cancelled bookings (withdrawn by the organizer) are shown in grey and require no action from the admin.'),
+  pageBreak(),
+
+  // ─── 11. WAQF ────────────────────────────────────────────────────────────
+  heading1('11. Waqf (Endowment)'),
   body('The Waqf module enables the mosque to receive endowment contributions and manage Waqf asset portfolios. Donors can contribute towards specific Waqf projects.'),
-  ...screenshot('15-waqf-public.png', 'Figure 27 — Public Waqf donation page'),
+  ...screenshot('15-waqf-public.png', 'Figure 31 — Public Waqf donation page'),
   pageBreak(),
 
-  // ─── 11. QURBANI ─────────────────────────────────────────────────────────
-  heading1('11. Qurbani'),
+  // ─── 12. QURBANI ─────────────────────────────────────────────────────────
+  heading1('12. Qurbani'),
   body('The Qurbani module handles animal sacrifice coordination during Eid al-Adha. It manages partner slaughter houses, campaign setup, donor registration, and meat distribution logistics.'),
-  ...screenshot('16-qurbani-public.png', 'Figure 28 — Public Qurbani participation page'),
+  ...screenshot('16-qurbani-public.png', 'Figure 32 — Public Qurbani participation page'),
   pageBreak(),
 
-  // ─── 12. URL QUICK REFERENCE ─────────────────────────────────────────────
-  heading1('12. URL Quick Reference'),
+  // ─── 13. URL QUICK REFERENCE ─────────────────────────────────────────────
+  heading1('13. URL Quick Reference'),
   body('All routes assume your IMARA base domain (e.g. mosque-os-ai.vercel.app).'),
   new Table({
     width: { size: 100, type: WidthType.PERCENTAGE },
@@ -468,6 +521,10 @@ const sections = [
         ['/admin/jumaat', 'Jumaat Board admin — config, create slots, verify donors'],
         ['/jumaat', 'Public Jumaat Board — upcoming Fridays grid'],
         ['/jumaat/{date}', 'Friday detail — slot grid and sponsorship form (e.g. /jumaat/2027-01-10)'],
+        ['/facilities', 'Public facilities listing — browse all bookable mosque spaces'],
+        ['/facilities/{id}', 'Facility detail — full info and booking request form'],
+        ['/facilities/track', 'Track My Booking — check status by email and reference'],
+        ['/admin/facilities', 'Admin facilities panel — manage spaces and review bookings'],
         ['/admin/waqf', 'Waqf management'],
         ['/admin/qurbani', 'Qurbani management'],
         ['/campaigns', 'Public campaign listing'],
@@ -492,7 +549,7 @@ const sections = [
   divider(),
 
   // ─── FOOTER NOTE ─────────────────────────────────────────────────────────
-  new Paragraph({ spacing: { before: 400 }, alignment: AlignmentType.CENTER, children: [new TextRun({ text: 'IMARA Platform · User Guide v2.0 · December 2026', size: 18, color: '888888', font: 'Calibri', italics: true })] }),
+  new Paragraph({ spacing: { before: 400 }, alignment: AlignmentType.CENTER, children: [new TextRun({ text: 'IMARA Platform · User Guide v3.0 · December 2026', size: 18, color: '888888', font: 'Calibri', italics: true })] }),
   new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: 'Prepared for Masjid Khalid · Confidential', size: 18, color: '888888', font: 'Calibri', italics: true })] }),
 ]
 

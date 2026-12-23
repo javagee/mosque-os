@@ -41,6 +41,7 @@ export default function RamadanAdminConfig({
   const [slotDate, setSlotDate] = useState('')
   const [creatingSlots, setCreatingSlots] = useState(false)
   const [slotsCreated, setSlotsCreated] = useState(0)
+  const [slotsSkipped, setSlotsSkipped] = useState<number[]>([])
   const [verifyingSlot, setVerifyingSlot] = useState<string | null>(null)
   const [expenseNight, setExpenseNight] = useState('1')
   const [expenseLabel, setExpenseLabel] = useState('')
@@ -135,6 +136,7 @@ export default function RamadanAdminConfig({
     e.preventDefault()
     setCreatingSlots(true)
     setSlotsCreated(0)
+    setSlotsSkipped([])
     const nightList = slotApplyAll
       ? Array.from({ length: 30 }, (_, i) => i + 1)
       : Array.from(
@@ -142,6 +144,7 @@ export default function RamadanAdminConfig({
           (_, i) => parseInt(slotNight) + i
         )
     let total = 0
+    const failed: number[] = []
     for (const n of nightList) {
       let civilDate = slotDate
       if (slotApplyAll && firstDay) {
@@ -149,20 +152,32 @@ export default function RamadanAdminConfig({
         d.setDate(d.getDate() + (n - 1))
         civilDate = d.toISOString().slice(0, 10)
       }
-      if (!civilDate) continue
+      if (!civilDate) { failed.push(n); continue }
+      let nightOk = true
       for (const denom of slotDenominations) {
         const amount_cents = Math.round(parseFloat(denom.amount || '0') * 100)
         const qty = parseInt(denom.qty || '0')
         if (!amount_cents || !qty) continue
-        const res = await fetch(`/api/admin/ramadan/nights/${n}/slots`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ amount_cents, quantity: qty, meal_type: slotMealType, meal_civil_date: civilDate }),
-        })
-        if (res.ok) { const data = await res.json(); total += data.created ?? 0 }
+        // retry up to 2 times on failure
+        let res: Response | null = null
+        for (let attempt = 0; attempt < 3; attempt++) {
+          try {
+            res = await fetch(`/api/admin/ramadan/nights/${n}/slots`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ amount_cents, quantity: qty, meal_type: slotMealType, meal_civil_date: civilDate }),
+            })
+            if (res.ok) break
+          } catch { /* network error — retry */ }
+          if (attempt < 2) await new Promise(r => setTimeout(r, 600))
+        }
+        if (res?.ok) { const data = await res.json(); total += data.created ?? 0 }
+        else nightOk = false
       }
+      if (!nightOk) failed.push(n)
     }
     setSlotsCreated(total)
+    setSlotsSkipped(failed)
     router.refresh()
     setCreatingSlots(false)
   }
@@ -568,8 +583,15 @@ export default function RamadanAdminConfig({
             {creatingSlots ? 'Creating…' : slotApplyAll ? 'Create Slots for All 30 Nights' : 'Create Slots'}
           </button>
         </form>
-        {slotsCreated > 0 && (
-          <p className="text-sm text-emerald-600 font-semibold mt-3">{slotsCreated} slot(s) created.</p>
+        {(slotsCreated > 0 || slotsSkipped.length > 0) && (
+          <div className="mt-3 space-y-1">
+            {slotsCreated > 0 && <p className="text-sm text-emerald-600 font-semibold">{slotsCreated} slot(s) created.</p>}
+            {slotsSkipped.length > 0 && (
+              <p className="text-sm text-red-600 font-semibold">
+                Nights skipped (no date or API error): {slotsSkipped.join(', ')}
+              </p>
+            )}
+          </div>
         )}
       </div>
 

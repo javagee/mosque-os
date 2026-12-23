@@ -1,5 +1,6 @@
 import AdminSidebarLayout from '@/components/admin/AdminSidebarLayout'
 import { getAllJemaah, getCheckIns } from '@/lib/jemaah-store'
+import AddMemberForm from './AddMemberForm'
 
 export const dynamic = 'force-dynamic'
 
@@ -26,17 +27,20 @@ export default async function AdminJemaahPage() {
             <h1 className="text-2xl font-bold text-[#1A3D2B]">Congregation</h1>
             <p className="text-sm text-gray-400 mt-0.5">{todayLabel}</p>
           </div>
-          <a
-            href="/jemaah"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center gap-1.5 px-4 py-2 rounded-xl border border-gray-200 text-gray-600 text-sm font-semibold hover:border-[#1A3D2B] hover:text-[#1A3D2B] transition-colors whitespace-nowrap"
-          >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
-            </svg>
-            Public page
-          </a>
+          <div className="flex items-center gap-2">
+            <AddMemberForm />
+            <a
+              href="/jemaah"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-1.5 px-4 py-2 rounded-xl border border-gray-200 text-gray-600 text-sm font-semibold hover:border-[#1A3D2B] hover:text-[#1A3D2B] transition-colors whitespace-nowrap"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+              </svg>
+              Public page
+            </a>
+          </div>
         </div>
 
         {/* Summary cards */}
