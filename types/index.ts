@@ -331,6 +331,8 @@ export interface FacilityBooking {
   status: 'pending' | 'confirmed' | 'rejected' | 'cancelled'
   admin_notes?: string
   created_at: string
+  feedback_rating?: number   // 1–5
+  feedback_comment?: string
 }
 
 // ── Waqf Asset Registry ───────────────────────────────────────────────────────
