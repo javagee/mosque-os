@@ -1,17 +1,22 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { db } from '@/lib/db'
+import { dbFor } from '@/lib/db'
 import type { CampaignInsertData } from '@/lib/db/types'
+import { getAdminTenantId } from '@/lib/tenant-scope'
+
+export const dynamic = 'force-dynamic'
 
 export async function PATCH(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const tenantId = await getAdminTenantId()
+  const scopedDb = dbFor(tenantId)
   const { id } = await params
   const updates = await req.json() as Partial<CampaignInsertData>
 
   // SYS-003: guard against decreasing target below already-raised amount
   if (updates.total_coupons !== undefined || updates.campaign_target !== undefined) {
-    const existing = await db.getCampaign(id)
+    const existing = await scopedDb.getCampaign(id)
     if (existing) {
       const alreadyRaised = existing.campaign_type === 'tiered'
         ? (existing.packages ?? []).reduce((s, p) => s + (p.slots_sponsored ?? 0) * p.amount, 0)
@@ -36,7 +41,7 @@ export async function PATCH(
     }
   }
 
-  const updated = await db.updateCampaign(id, updates)
+  const updated = await scopedDb.updateCampaign(id, updates)
   if (!updated) return NextResponse.json({ error: 'Campaign not found' }, { status: 404 })
   return NextResponse.json(updated)
 }

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getRamadanSlot } from '@/lib/ramadan-store'
+import { getAdminTenantId } from '@/lib/tenant-scope'
 
 export const dynamic = 'force-dynamic'
 
@@ -9,10 +10,11 @@ function isAuthed(req: NextRequest) {
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ slotId: string }> }) {
   if (!isAuthed(req)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const tenantId = await getAdminTenantId()
   const { slotId } = await params
   const year = new Date().getFullYear()
 
-  const slot = await getRamadanSlot(year, slotId)
+  const slot = await getRamadanSlot(year, slotId, tenantId)
   if (!slot) return NextResponse.json({ error: 'Slot not found' }, { status: 404 })
   if (slot.status === 'SPONSORED') {
     return NextResponse.json({ error: 'Slot is already sponsored' }, { status: 409 })
@@ -34,7 +36,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slo
 
   // Fallback: no order ref, just mark slot directly (edge case)
   const { verifySlot } = await import('@/lib/ramadan-store')
-  const verified = await verifySlot(year, slotId)
+  const verified = await verifySlot(year, slotId, undefined, tenantId)
   if (!verified) return NextResponse.json({ error: 'Verification failed' }, { status: 500 })
   return NextResponse.json(verified)
 }

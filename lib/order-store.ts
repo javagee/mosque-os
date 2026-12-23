@@ -1,4 +1,5 @@
 import type { Order } from '@/types'
+import { tenantPrefix } from '@/lib/tenant-prefix'
 
 async function getRedis() {
   const url = process.env.UPSTASH_REDIS_REST_URL
@@ -11,13 +12,10 @@ async function getRedis() {
 // In-memory fallback for local dev (Supabase mode)
 const mem = new Map<string, Order>()
 
-// Empty when MOSQUE_ID unset — backward compatible with existing data
-function mp() { return process.env.MOSQUE_ID ? `${process.env.MOSQUE_ID}:` : '' }
-
-export async function saveOrder(order: Order): Promise<void> {
+export async function saveOrder(order: Order, tenantId?: string | null): Promise<void> {
   const r = await getRedis()
   if (r) {
-    const p = mp()
+    const p = tenantPrefix(tenantId)
     await r.set(`${p}order:${order.reference}`, order)
     await r.sadd(`${p}orders:all`, order.reference)
     if (order.status === 'pending_verification') {
@@ -31,18 +29,18 @@ export async function saveOrder(order: Order): Promise<void> {
   }
 }
 
-export async function getOrder(reference: string): Promise<Order | null> {
+export async function getOrder(reference: string, tenantId?: string | null): Promise<Order | null> {
   const r = await getRedis()
   if (r) {
-    return await r.get<Order>(`${mp()}order:${reference}`)
+    return await r.get<Order>(`${tenantPrefix(tenantId)}order:${reference}`)
   }
   return mem.get(reference) ?? null
 }
 
-export async function getPendingOrders(): Promise<Order[]> {
+export async function getPendingOrders(tenantId?: string | null): Promise<Order[]> {
   const r = await getRedis()
   if (r) {
-    const p = mp()
+    const p = tenantPrefix(tenantId)
     const refs = await r.smembers(`${p}orders:pending_verification`)
     if (!refs.length) return []
     const orders = await Promise.all(refs.map(ref => r.get<Order>(`${p}order:${ref}`)))
@@ -55,15 +53,15 @@ export async function getPendingOrders(): Promise<Order[]> {
     .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
 }
 
-export async function getVerifiedOrders(): Promise<Order[]> {
-  const all = await getAllOrders()
+export async function getVerifiedOrders(tenantId?: string | null): Promise<Order[]> {
+  const all = await getAllOrders(tenantId)
   return all.filter(o => o.status === 'verified')
 }
 
-export async function getAllOrders(): Promise<Order[]> {
+export async function getAllOrders(tenantId?: string | null): Promise<Order[]> {
   const r = await getRedis()
   if (r) {
-    const p = mp()
+    const p = tenantPrefix(tenantId)
     const refs = await r.smembers(`${p}orders:all`)
     if (!refs.length) return []
     const orders = await Promise.all(refs.map(ref => r.get<Order>(`${p}order:${ref}`)))

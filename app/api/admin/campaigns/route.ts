@@ -1,9 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { db } from '@/lib/db'
+import { dbFor } from '@/lib/db'
 import type { CampaignInsertData } from '@/lib/db/types'
+import { getAdminTenantId } from '@/lib/tenant-scope'
+
+export const dynamic = 'force-dynamic'
 
 export async function GET() {
-  const campaigns = await db.getAllCampaigns()
+  const tenantId = await getAdminTenantId()
+  const campaigns = await dbFor(tenantId).getAllCampaigns()
   return NextResponse.json(campaigns)
 }
 
@@ -14,7 +18,8 @@ export async function POST(req: NextRequest) {
     if (!body.merchant_name?.trim()) return NextResponse.json({ error: 'Merchant name is required' }, { status: 400 })
     if (!body.coupon_price || body.coupon_price <= 0) return NextResponse.json({ error: 'Price must be greater than 0' }, { status: 400 })
 
-    const campaign = await db.createCampaign({
+    const tenantId = await getAdminTenantId()
+    const campaign = await dbFor(tenantId).createCampaign({
       name: body.name.trim(),
       merchant_name: body.merchant_name.trim(),
       description: body.description?.trim(),

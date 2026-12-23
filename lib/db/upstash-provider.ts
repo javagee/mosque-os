@@ -22,8 +22,10 @@ function getRedis() {
 function mp() { return process.env.MOSQUE_ID ? `${process.env.MOSQUE_ID}:` : '' }
 
 export class UpstashProvider implements DbProvider {
+  private p: string
+  constructor(prefix?: string) { this.p = prefix ?? mp() }
   async getCampaigns(): Promise<Campaign[]> {
-    const redis = getRedis(); const p = mp()
+    const redis = getRedis(); const p = this.p
     const ids = await redis.smembers(`${p}campaigns:active`)
     if (!ids.length) return []
     const campaigns = await Promise.all(ids.map((id) => redis.get<Campaign>(`${p}campaign:${id}`)))
@@ -33,7 +35,7 @@ export class UpstashProvider implements DbProvider {
   }
 
   async getAllCampaigns(): Promise<Campaign[]> {
-    const redis = getRedis(); const p = mp()
+    const redis = getRedis(); const p = this.p
     // Union campaigns:all (manually created) + campaigns:active (seeded) for backwards compat
     const [allIds, activeIds] = await Promise.all([
       redis.smembers(`${p}campaigns:all`),
@@ -49,11 +51,11 @@ export class UpstashProvider implements DbProvider {
 
   async getCampaign(id: string): Promise<Campaign | null> {
     const redis = getRedis()
-    return redis.get<Campaign>(`${mp()}campaign:${id}`)
+    return redis.get<Campaign>(`${this.p}campaign:${id}`)
   }
 
   async createCampaign(data: CampaignInsertData): Promise<Campaign> {
-    const redis = getRedis(); const p = mp()
+    const redis = getRedis(); const p = this.p
     const id = crypto.randomUUID()
     const campaign: Campaign = {
       id,
@@ -90,7 +92,7 @@ export class UpstashProvider implements DbProvider {
   }
 
   async updateCampaign(id: string, updates: Partial<CampaignInsertData>): Promise<Campaign | null> {
-    const redis = getRedis(); const p = mp()
+    const redis = getRedis(); const p = this.p
     const existing = await redis.get<Campaign>(`${p}campaign:${id}`)
     if (!existing) return null
     const updated: Campaign = { ...existing, ...updates }
@@ -104,7 +106,7 @@ export class UpstashProvider implements DbProvider {
   }
 
   async updateCampaignSoldCount(id: string, increment: number): Promise<void> {
-    const redis = getRedis(); const p = mp()
+    const redis = getRedis(); const p = this.p
     const campaign = await redis.get<Campaign>(`${p}campaign:${id}`)
     if (!campaign) return
     campaign.coupons_sold = (campaign.coupons_sold ?? 0) + increment
@@ -113,11 +115,11 @@ export class UpstashProvider implements DbProvider {
 
   async getCouponByToken(token: string): Promise<Coupon | null> {
     const redis = getRedis()
-    return redis.get<Coupon>(`${mp()}coupon:${token}`)
+    return redis.get<Coupon>(`${this.p}coupon:${token}`)
   }
 
   async createCoupons(coupons: CouponInsert[], campaignSnapshot: Campaign): Promise<Coupon[]> {
-    const redis = getRedis(); const p = mp()
+    const redis = getRedis(); const p = this.p
     const now = new Date().toISOString()
     const created: Coupon[] = coupons.map((c) => ({
       ...c,
@@ -140,7 +142,7 @@ export class UpstashProvider implements DbProvider {
   }
 
   async redeemCoupon(token: string, outlet: string | null): Promise<Coupon | null> {
-    const redis = getRedis(); const p = mp()
+    const redis = getRedis(); const p = this.p
     // Pass prefix as ARGV[3] so Lua can construct dynamic keys with the same namespace
     const script = `
       local raw = redis.call('GET', KEYS[1])
@@ -161,7 +163,7 @@ export class UpstashProvider implements DbProvider {
   }
 
   async getRedeemedCoupons(): Promise<Coupon[]> {
-    const redis = getRedis(); const p = mp()
+    const redis = getRedis(); const p = this.p
     const tokens = await redis.smembers(`${p}coupons:redeemed`)
     if (!tokens.length) return []
     const coupons = await Promise.all(tokens.map(t => redis.get<Coupon>(`${p}coupon:${t}`)))
@@ -171,7 +173,7 @@ export class UpstashProvider implements DbProvider {
   }
 
   async markCouponsSettled(tokens: string[]): Promise<void> {
-    const redis = getRedis(); const p = mp()
+    const redis = getRedis(); const p = this.p
     const now = new Date().toISOString()
     await Promise.all(tokens.map(async token => {
       const coupon = await redis.get<Coupon>(`${p}coupon:${token}`)
@@ -180,7 +182,7 @@ export class UpstashProvider implements DbProvider {
   }
 
   async getCouponCountsByCampaign(campaignIds: string[]): Promise<Record<string, CouponCounts>> {
-    const redis = getRedis(); const p = mp()
+    const redis = getRedis(); const p = this.p
     const counts: Record<string, CouponCounts> = {}
     await Promise.all(
       campaignIds.map(async (id) => {
@@ -196,11 +198,11 @@ export class UpstashProvider implements DbProvider {
 
   async countCouponsForCampaign(campaignId: string): Promise<number> {
     const redis = getRedis()
-    return redis.llen(`${mp()}campaign:${campaignId}:coupon_tokens`)
+    return redis.llen(`${this.p}campaign:${campaignId}:coupon_tokens`)
   }
 
   async getDonors(): Promise<Donor[]> {
-    const redis = getRedis(); const p = mp()
+    const redis = getRedis(); const p = this.p
     const ids = await redis.lrange(`${p}donors:all`, 0, 99)
     if (!ids.length) return []
     const donors = await Promise.all(ids.map((id) => redis.get<Donor>(`${p}donor:${id}`)))
@@ -208,7 +210,7 @@ export class UpstashProvider implements DbProvider {
   }
 
   async createDonor(donor: DonorInsert): Promise<void> {
-    const redis = getRedis(); const p = mp()
+    const redis = getRedis(); const p = this.p
     const id = crypto.randomUUID()
     const record: Donor = {
       id,

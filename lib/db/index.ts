@@ -2,6 +2,7 @@ import { SupabaseProvider } from './supabase-provider'
 import { UpstashProvider } from './upstash-provider'
 import { DemoProvider } from './demo-provider'
 import type { DbProvider } from './types'
+import { tenantPrefix } from '@/lib/tenant-prefix'
 
 function createProvider(): DbProvider {
   if (process.env.DATA_PROVIDER === 'upstash') {
@@ -14,6 +15,13 @@ function createProvider(): DbProvider {
     return new DemoProvider()
   }
   return new SupabaseProvider()
+}
+
+export function dbFor(tenantId: string | null): DbProvider {
+  if (process.env.DATA_PROVIDER === 'upstash' && process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN) {
+    return new UpstashProvider(tenantPrefix(tenantId))
+  }
+  return db
 }
 
 export const db: DbProvider = createProvider()

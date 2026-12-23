@@ -12,6 +12,7 @@
  */
 
 import type { AuditEvent } from '@/types'
+import { tenantPrefix } from '@/lib/tenant-prefix'
 
 // ── UBE Types ─────────────────────────────────────────────────────────────────
 
@@ -73,13 +74,11 @@ async function getRedis() {
   return new Redis({ url, token })
 }
 
-function mp() { return process.env.MOSQUE_ID ? `${process.env.MOSQUE_ID}:` : '' }
-
-function configKey(b: string, c: string) { return `${mp()}board:${b}:${c}:config` }
-function slotKey(b: string, c: string, id: string) { return `${mp()}board:${b}:${c}:slot:${id}` }
-function periodIdsKey(b: string, c: string, p: string) { return `${mp()}board:${b}:${c}:period:${p}:slot_ids` }
-function auditKey(b: string, c: string) { return `${mp()}board:${b}:${c}:audit` }
-function receiptSeqKey(b: string, c: string) { return `${mp()}board:${b}:${c}:receipt_seq` }
+function configKey(prefix: string, b: string, c: string) { return `${prefix}board:${b}:${c}:config` }
+function slotKey(prefix: string, b: string, c: string, id: string) { return `${prefix}board:${b}:${c}:slot:${id}` }
+function periodIdsKey(prefix: string, b: string, c: string, p: string) { return `${prefix}board:${b}:${c}:period:${p}:slot_ids` }
+function auditKey(prefix: string, b: string, c: string) { return `${prefix}board:${b}:${c}:audit` }
+function receiptSeqKey(prefix: string, b: string, c: string) { return `${prefix}board:${b}:${c}:receipt_seq` }
 
 // ── In-memory fallback (local dev without Redis) ──────────────────────────────
 
@@ -95,16 +94,18 @@ function defaultConfig(boardId: string, cycle: string): BoardConfig {
   return { board_id: boardId, cycle, default_target: 30000, period_targets: {}, active: true }
 }
 
-export async function getBoardConfig(boardId: string, cycle: string): Promise<BoardConfig> {
+export async function getBoardConfig(boardId: string, cycle: string, tenantId?: string | null): Promise<BoardConfig> {
+  const p = tenantPrefix(tenantId)
   const r = await getRedis()
-  if (r) return (await r.get<BoardConfig>(configKey(boardId, cycle))) ?? defaultConfig(boardId, cycle)
+  if (r) return (await r.get<BoardConfig>(configKey(p, boardId, cycle))) ?? defaultConfig(boardId, cycle)
   return memConfigs.get(`${boardId}:${cycle}`) ?? defaultConfig(boardId, cycle)
 }
 
-export async function saveBoardConfig(config: BoardConfig): Promise<void> {
+export async function saveBoardConfig(config: BoardConfig, tenantId?: string | null): Promise<void> {
+  const p = tenantPrefix(tenantId)
   const r = await getRedis()
   if (r) {
-    await r.set(configKey(config.board_id, config.cycle), config)
+    await r.set(configKey(p, config.board_id, config.cycle), config)
   } else {
     memConfigs.set(`${config.board_id}:${config.cycle}`, config)
   }
@@ -112,13 +113,14 @@ export async function saveBoardConfig(config: BoardConfig): Promise<void> {
 
 // ── Slots ─────────────────────────────────────────────────────────────────────
 
-export async function createBoardSlot(slot: BoardSlot): Promise<void> {
+export async function createBoardSlot(slot: BoardSlot, tenantId?: string | null): Promise<void> {
+  const p = tenantPrefix(tenantId)
   const { board_id: b, cycle: c, id, period } = slot
   const r = await getRedis()
   if (r) {
-    await r.set(slotKey(b, c, id), slot)
-    const ids = (await r.get<string[]>(periodIdsKey(b, c, period))) ?? []
-    await r.set(periodIdsKey(b, c, period), [...ids, id])
+    await r.set(slotKey(p, b, c, id), slot)
+    const ids = (await r.get<string[]>(periodIdsKey(p, b, c, period))) ?? []
+    await r.set(periodIdsKey(p, b, c, period), [...ids, id])
   } else {
     memSlots.set(`${b}:${c}:${id}`, slot)
     const k = `${b}:${c}:${period}`
@@ -126,29 +128,31 @@ export async function createBoardSlot(slot: BoardSlot): Promise<void> {
   }
 }
 
-export async function getPeriodSlots(boardId: string, cycle: string, period: string): Promise<BoardSlot[]> {
+export async function getPeriodSlots(boardId: string, cycle: string, period: string, tenantId?: string | null): Promise<BoardSlot[]> {
+  const p = tenantPrefix(tenantId)
   const r = await getRedis()
   if (r) {
-    const ids = (await r.get<string[]>(periodIdsKey(boardId, cycle, period))) ?? []
+    const ids = (await r.get<string[]>(periodIdsKey(p, boardId, cycle, period))) ?? []
     if (!ids.length) return []
-    const slots = await Promise.all(ids.map(id => r.get<BoardSlot>(slotKey(boardId, cycle, id))))
+    const slots = await Promise.all(ids.map(id => r.get<BoardSlot>(slotKey(p, boardId, cycle, id))))
     return slots.filter((s): s is BoardSlot => s !== null)
   }
   const ids = memPeriodIds.get(`${boardId}:${cycle}:${period}`) ?? []
   return ids.map(id => memSlots.get(`${boardId}:${cycle}:${id}`)).filter((s): s is BoardSlot => s !== undefined)
 }
 
-export async function getBoardSlot(boardId: string, cycle: string, slotId: string): Promise<BoardSlot | null> {
+export async function getBoardSlot(boardId: string, cycle: string, slotId: string, tenantId?: string | null): Promise<BoardSlot | null> {
+  const p = tenantPrefix(tenantId)
   const r = await getRedis()
-  if (r) return r.get<BoardSlot>(slotKey(boardId, cycle, slotId))
+  if (r) return r.get<BoardSlot>(slotKey(p, boardId, cycle, slotId))
   return memSlots.get(`${boardId}:${cycle}:${slotId}`) ?? null
 }
 
 // Try current year ± 1 to handle cross-year Fridays without caller knowing the cycle.
-export async function findBoardSlot(boardId: string, slotId: string): Promise<BoardSlot | null> {
+export async function findBoardSlot(boardId: string, slotId: string, tenantId?: string | null): Promise<BoardSlot | null> {
   const year = new Date().getFullYear()
   for (const y of [year, year - 1, year + 1]) {
-    const slot = await getBoardSlot(boardId, String(y), slotId)
+    const slot = await getBoardSlot(boardId, String(y), slotId, tenantId)
     if (slot) return slot
   }
   return null
@@ -157,8 +161,9 @@ export async function findBoardSlot(boardId: string, slotId: string): Promise<Bo
 // ── Atomic hold (15-min exclusive reservation) ────────────────────────────────
 
 export async function holdBoardSlotAtomic(
-  boardId: string, cycle: string, slotId: string, holdToken: string,
+  boardId: string, cycle: string, slotId: string, holdToken: string, tenantId?: string | null,
 ): Promise<{ holdToken: string; expiresAt: number } | null> {
+  const p = tenantPrefix(tenantId)
   const nowSec = Math.floor(Date.now() / 1000)
   const expiresAt = nowSec + 900
 
@@ -183,7 +188,7 @@ export async function holdBoardSlotAtomic(
       redis.call('SET', KEYS[1], cjson.encode(slot))
       return ARGV[2]
     `
-    const result = await r.eval(script, [slotKey(boardId, cycle, slotId)], [String(nowSec), holdToken, String(expiresAt)])
+    const result = await r.eval(script, [slotKey(p, boardId, cycle, slotId)], [String(nowSec), holdToken, String(expiresAt)])
     if (!result) return null
     return { holdToken, expiresAt }
   }
@@ -201,11 +206,12 @@ export async function holdBoardSlotAtomic(
 export async function claimBoardSlot(
   boardId: string, cycle: string, slotId: string,
   holdToken: string, donorName: string, donorEmail: string,
-  donorAnonymous: boolean, orderReference: string,
+  donorAnonymous: boolean, orderReference: string, tenantId?: string | null,
 ): Promise<boolean> {
+  const p = tenantPrefix(tenantId)
   const nowSec = Math.floor(Date.now() / 1000)
   const r = await getRedis()
-  const key = slotKey(boardId, cycle, slotId)
+  const key = slotKey(p, boardId, cycle, slotId)
   if (r) {
     const slot = await r.get<BoardSlot>(key)
     if (!slot || slot.status !== 'HELD' || slot.hold_token !== holdToken) return false
@@ -220,10 +226,11 @@ export async function claimBoardSlot(
   return true
 }
 
-export async function verifyBoardSlot(boardId: string, cycle: string, slotId: string, receiptRef?: string): Promise<BoardSlot | null> {
+export async function verifyBoardSlot(boardId: string, cycle: string, slotId: string, receiptRef?: string, tenantId?: string | null): Promise<BoardSlot | null> {
+  const p = tenantPrefix(tenantId)
   const bookable = ['CLAIMED_PENDING', 'HELD', 'AVAILABLE']
   const r = await getRedis()
-  const key = slotKey(boardId, cycle, slotId)
+  const key = slotKey(p, boardId, cycle, slotId)
   if (r) {
     const slot = await r.get<BoardSlot>(key)
     if (!slot || !bookable.includes(slot.status)) return null
@@ -238,16 +245,17 @@ export async function verifyBoardSlot(boardId: string, cycle: string, slotId: st
   return updated
 }
 
-export async function expireHeldBoardSlots(boardId: string, cycle: string, periods: string[]): Promise<number> {
+export async function expireHeldBoardSlots(boardId: string, cycle: string, periods: string[], tenantId?: string | null): Promise<number> {
+  const p = tenantPrefix(tenantId)
   const nowSec = Math.floor(Date.now() / 1000)
   let released = 0
   const r = await getRedis()
   for (const period of periods) {
-    const slots = await getPeriodSlots(boardId, cycle, period)
+    const slots = await getPeriodSlots(boardId, cycle, period, tenantId)
     for (const slot of slots) {
       if (slot.status !== 'HELD' || !slot.hold_expires_at || slot.hold_expires_at >= nowSec) continue
       const updated: BoardSlot = { ...slot, status: 'AVAILABLE', hold_token: undefined, hold_expires_at: undefined }
-      if (r) await r.set(slotKey(boardId, cycle, slot.id), updated)
+      if (r) await r.set(slotKey(p, boardId, cycle, slot.id), updated)
       else memSlots.set(`${boardId}:${cycle}:${slot.id}`, updated)
       released++
     }
@@ -257,8 +265,8 @@ export async function expireHeldBoardSlots(boardId: string, cycle: string, perio
 
 // ── Period summary (for public board display) ─────────────────────────────────
 
-export async function getBoardPeriodSummary(boardId: string, cycle: string, period: string, config: BoardConfig): Promise<BoardPeriodSummary> {
-  const slots = await getPeriodSlots(boardId, cycle, period)
+export async function getBoardPeriodSummary(boardId: string, cycle: string, period: string, config: BoardConfig, tenantId?: string | null): Promise<BoardPeriodSummary> {
+  const slots = await getPeriodSlots(boardId, cycle, period, tenantId)
   const target = config.period_targets[period] ?? config.default_target
   const raised = slots.filter(s => s.status === 'SPONSORED').reduce((sum, s) => sum + s.amount, 0)
   const available = slots.filter(s => s.status === 'AVAILABLE').length
@@ -269,10 +277,11 @@ export async function getBoardPeriodSummary(boardId: string, cycle: string, peri
 
 // ── Audit log ─────────────────────────────────────────────────────────────────
 
-export async function appendBoardAuditEvent(boardId: string, cycle: string, event: Omit<AuditEvent, 'id' | 'timestamp'>): Promise<void> {
+export async function appendBoardAuditEvent(boardId: string, cycle: string, event: Omit<AuditEvent, 'id' | 'timestamp'>, tenantId?: string | null): Promise<void> {
+  const p = tenantPrefix(tenantId)
   const full: AuditEvent = { id: `AUD-${Math.random().toString(36).slice(2, 10).toUpperCase()}`, timestamp: new Date().toISOString(), ...event }
   const r = await getRedis()
-  const key = auditKey(boardId, cycle)
+  const key = auditKey(p, boardId, cycle)
   if (r) {
     const existing = (await r.get<AuditEvent[]>(key)) ?? []
     await r.set(key, [...existing, full].slice(-1000))
@@ -282,26 +291,28 @@ export async function appendBoardAuditEvent(boardId: string, cycle: string, even
   }
 }
 
-export async function getBoardAuditEvents(boardId: string, cycle: string): Promise<AuditEvent[]> {
+export async function getBoardAuditEvents(boardId: string, cycle: string, tenantId?: string | null): Promise<AuditEvent[]> {
+  const p = tenantPrefix(tenantId)
   const r = await getRedis()
-  if (r) return (await r.get<AuditEvent[]>(auditKey(boardId, cycle))) ?? []
+  if (r) return (await r.get<AuditEvent[]>(auditKey(p, boardId, cycle))) ?? []
   return memAudit.get(`${boardId}:${cycle}`) ?? []
 }
 
 // ── Receipt sequence number ───────────────────────────────────────────────────
 
-export async function getNextBoardReceiptNumber(boardId: string, cycle: string): Promise<string> {
-  const prefix = boardId.slice(0, 3).toUpperCase()
+export async function getNextBoardReceiptNumber(boardId: string, cycle: string, tenantId?: string | null): Promise<string> {
+  const p = tenantPrefix(tenantId)
+  const rctPrefix = boardId.slice(0, 3).toUpperCase()
   const r = await getRedis()
   let seq: number
   if (r) {
-    seq = await r.incr(receiptSeqKey(boardId, cycle))
+    seq = await r.incr(receiptSeqKey(p, boardId, cycle))
   } else {
     const k = `${boardId}:${cycle}`
     seq = (memReceiptSeq.get(k) ?? 0) + 1
     memReceiptSeq.set(k, seq)
   }
-  return `${prefix}-${cycle}-${String(seq).padStart(4, '0')}`
+  return `${rctPrefix}-${cycle}-${String(seq).padStart(4, '0')}`
 }
 
 // ── Utilities ─────────────────────────────────────────────────────────────────

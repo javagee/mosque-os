@@ -18,6 +18,8 @@ export interface PendingDonation {
   verified_at?: string
 }
 
+import { tenantPrefix } from '@/lib/tenant-prefix'
+
 async function getRedis() {
   const url = process.env.UPSTASH_REDIS_REST_URL
   const token = process.env.UPSTASH_REDIS_REST_TOKEN
@@ -28,33 +30,35 @@ async function getRedis() {
 
 const mem = new Map<string, PendingDonation>()
 
-export async function saveDonation(d: PendingDonation): Promise<void> {
+export async function saveDonation(d: PendingDonation, tenantId?: string | null): Promise<void> {
   const r = await getRedis()
   if (r) {
-    await r.set(`donation:${d.reference}`, d)
+    const p = tenantPrefix(tenantId)
+    await r.set(`${p}donation:${d.reference}`, d)
     if (d.status === 'pending_verification') {
-      await r.sadd('donations:pending_verification', d.reference)
+      await r.sadd(`${p}donations:pending_verification`, d.reference)
     }
     if (d.status === 'verified') {
-      await r.srem('donations:pending_verification', d.reference)
+      await r.srem(`${p}donations:pending_verification`, d.reference)
     }
   } else {
     mem.set(d.reference, d)
   }
 }
 
-export async function getDonation(reference: string): Promise<PendingDonation | null> {
+export async function getDonation(reference: string, tenantId?: string | null): Promise<PendingDonation | null> {
   const r = await getRedis()
-  if (r) return r.get<PendingDonation>(`donation:${reference}`)
+  if (r) return r.get<PendingDonation>(`${tenantPrefix(tenantId)}donation:${reference}`)
   return mem.get(reference) ?? null
 }
 
-export async function getPendingDonations(): Promise<PendingDonation[]> {
+export async function getPendingDonations(tenantId?: string | null): Promise<PendingDonation[]> {
   const r = await getRedis()
   if (r) {
-    const refs = await r.smembers('donations:pending_verification')
+    const p = tenantPrefix(tenantId)
+    const refs = await r.smembers(`${p}donations:pending_verification`)
     if (!refs.length) return []
-    const items = await Promise.all(refs.map(ref => r.get<PendingDonation>(`donation:${ref}`)))
+    const items = await Promise.all(refs.map(ref => r.get<PendingDonation>(`${p}donation:${ref}`)))
     return items
       .filter((d): d is PendingDonation => d !== null)
       .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
-import { db } from '@/lib/db'
+import { dbFor } from '@/lib/db'
+import { getAdminTenantId } from '@/lib/tenant-scope'
 
 export const dynamic = 'force-dynamic'
 
@@ -9,7 +10,8 @@ function esc(v: string | number | undefined | null) {
 }
 
 export async function GET() {
-  const coupons = await db.getRedeemedCoupons()
+  const tenantId = await getAdminTenantId()
+  const coupons = await dbFor(tenantId).getRedeemedCoupons()
 
   const headers = [
     'Serial Number',

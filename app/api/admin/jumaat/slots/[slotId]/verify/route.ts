@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { findBoardSlot, verifyBoardSlot, appendBoardAuditEvent } from '@/lib/board-store'
+import { getAdminTenantId } from '@/lib/tenant-scope'
 
 export const dynamic = 'force-dynamic'
 
@@ -9,9 +10,10 @@ function isAuthed(req: NextRequest) {
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ slotId: string }> }) {
   if (!isAuthed(req)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const tenantId = await getAdminTenantId()
   const { slotId } = await params
 
-  const slot = await findBoardSlot('jumaat', slotId)
+  const slot = await findBoardSlot('jumaat', slotId, tenantId)
   if (!slot) return NextResponse.json({ error: 'Slot not found' }, { status: 404 })
   if (slot.status === 'SPONSORED') return NextResponse.json({ error: 'Already sponsored' }, { status: 409 })
 
@@ -28,7 +30,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slo
     }
   }
 
-  const verified = await verifyBoardSlot('jumaat', slot.cycle, slotId)
+  const verified = await verifyBoardSlot('jumaat', slot.cycle, slotId, undefined, tenantId)
   if (!verified) return NextResponse.json({ error: 'Verification failed' }, { status: 500 })
 
   await appendBoardAuditEvent('jumaat', slot.cycle, {
@@ -37,7 +39,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slo
     entity_type: 'BoardSlot',
     entity_id: slotId,
     after: { status: 'SPONSORED' },
-  }).catch(() => {})
+  }, tenantId).catch(() => {})
 
   return NextResponse.json({ success: true, slot: verified })
 }

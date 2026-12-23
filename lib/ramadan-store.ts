@@ -1,4 +1,5 @@
 import type { RamadanConfig, RamadanNightData, RamadanSponsor, RamadanSlot, AuditEvent } from '@/types'
+import { tenantPrefix } from '@/lib/tenant-prefix'
 
 async function getRedis() {
   const url = process.env.UPSTASH_REDIS_REST_URL
@@ -16,25 +17,23 @@ const memSlotIds = new Map<string, string[]>()          // key: "{year}:{night}"
 const memReceiptSeq = new Map<number, number>()         // key: year
 const memAudit = new Map<number, AuditEvent[]>()        // key: year
 
-// Prefix all keys with MOSQUE_ID when set, enabling multiple mosques from one deployment.
-// Empty string when unset keeps backward compatibility with existing production data.
-function mp() { return process.env.MOSQUE_ID ? `${process.env.MOSQUE_ID}:` : '' }
-
-function nightKey(year: number, night: number) {
-  return `${mp()}ramadan:${year}:night:${night}:sponsors`
+function nightKey(p: string, year: number, night: number) {
+  return `${p}ramadan:${year}:night:${night}:sponsors`
 }
 
-function slotKey(year: number, slotId: string) {
-  return `${mp()}ramadan:${year}:slot:${slotId}`
+function slotKey(p: string, year: number, slotId: string) {
+  return `${p}ramadan:${year}:slot:${slotId}`
 }
 
-function nightSlotIdsKey(year: number, night: number) {
-  return `${mp()}ramadan:${year}:night:${night}:slot_ids`
+function nightSlotIdsKey(p: string, year: number, night: number) {
+  return `${p}ramadan:${year}:night:${night}:slot_ids`
 }
 
-function configKey(year: number) {
-  return `${mp()}ramadan:${year}:config`
+function configKey(p: string, year: number) {
+  return `${p}ramadan:${year}:config`
 }
+
+function auditKey(p: string, year: number) { return `${p}ramadan:${year}:audit` }
 
 function defaultConfig(year: number): RamadanConfig {
   return { year, default_target: 10000, night_targets: {}, night_expenses: {}, active: true }
@@ -50,58 +49,63 @@ function computeNight(night: number, config: RamadanConfig, sponsors: RamadanSpo
   return { night, target, raised, sponsors, status }
 }
 
-export async function getRamadanConfig(year: number): Promise<RamadanConfig> {
+export async function getRamadanConfig(year: number, tenantId?: string | null): Promise<RamadanConfig> {
+  const p = tenantPrefix(tenantId)
   const r = await getRedis()
   if (r) {
-    const cfg = await r.get<RamadanConfig>(configKey(year))
+    const cfg = await r.get<RamadanConfig>(configKey(p, year))
     return cfg ?? defaultConfig(year)
   }
   return memConfigs.get(year) ?? defaultConfig(year)
 }
 
-export async function saveRamadanConfig(config: RamadanConfig): Promise<void> {
+export async function saveRamadanConfig(config: RamadanConfig, tenantId?: string | null): Promise<void> {
+  const p = tenantPrefix(tenantId)
   const r = await getRedis()
   if (r) {
-    await r.set(configKey(config.year), config)
+    await r.set(configKey(p, config.year), config)
   } else {
     memConfigs.set(config.year, config)
   }
 }
 
-export async function getRamadanNight(year: number, night: number): Promise<RamadanNightData> {
-  const config = await getRamadanConfig(year)
+export async function getRamadanNight(year: number, night: number, tenantId?: string | null): Promise<RamadanNightData> {
+  const p = tenantPrefix(tenantId)
+  const config = await getRamadanConfig(year, tenantId)
   const r = await getRedis()
   let sponsors: RamadanSponsor[] = []
   if (r) {
-    sponsors = (await r.get<RamadanSponsor[]>(nightKey(year, night))) ?? []
+    sponsors = (await r.get<RamadanSponsor[]>(nightKey(p, year, night))) ?? []
   } else {
-    sponsors = memSponsors.get(nightKey(year, night)) ?? []
+    sponsors = memSponsors.get(nightKey(p, year, night)) ?? []
   }
-  const slots = await getNightSlots(year, night)
+  const slots = await getNightSlots(year, night, tenantId)
   return computeNight(night, config, sponsors, slots)
 }
 
-export async function getAllRamadanNights(year: number): Promise<RamadanNightData[]> {
-  const config = await getRamadanConfig(year)
+export async function getAllRamadanNights(year: number, tenantId?: string | null): Promise<RamadanNightData[]> {
+  const p = tenantPrefix(tenantId)
+  const config = await getRamadanConfig(year, tenantId)
   const r = await getRedis()
   const nights = await Promise.all(
     Array.from({ length: 30 }, (_, i) => i + 1).map(async night => {
       let sponsors: RamadanSponsor[] = []
       if (r) {
-        sponsors = (await r.get<RamadanSponsor[]>(nightKey(year, night))) ?? []
+        sponsors = (await r.get<RamadanSponsor[]>(nightKey(p, year, night))) ?? []
       } else {
-        sponsors = memSponsors.get(nightKey(year, night)) ?? []
+        sponsors = memSponsors.get(nightKey(p, year, night)) ?? []
       }
-      const slots = await getNightSlots(year, night)
+      const slots = await getNightSlots(year, night, tenantId)
       return computeNight(night, config, sponsors, slots)
     })
   )
   return nights
 }
 
-export async function addRamadanSponsor(year: number, night: number, sponsor: RamadanSponsor): Promise<void> {
+export async function addRamadanSponsor(year: number, night: number, sponsor: RamadanSponsor, tenantId?: string | null): Promise<void> {
+  const p = tenantPrefix(tenantId)
   const r = await getRedis()
-  const key = nightKey(year, night)
+  const key = nightKey(p, year, night)
   if (r) {
     const existing = (await r.get<RamadanSponsor[]>(key)) ?? []
     await r.set(key, [...existing, sponsor])
@@ -111,9 +115,10 @@ export async function addRamadanSponsor(year: number, night: number, sponsor: Ra
   }
 }
 
-export async function confirmRamadanSponsor(year: number, night: number, sponsorId: string): Promise<void> {
+export async function confirmRamadanSponsor(year: number, night: number, sponsorId: string, tenantId?: string | null): Promise<void> {
+  const p = tenantPrefix(tenantId)
   const r = await getRedis()
-  const key = nightKey(year, night)
+  const key = nightKey(p, year, night)
   if (r) {
     const sponsors = (await r.get<RamadanSponsor[]>(key)) ?? []
     const updated = sponsors.map(s => s.id === sponsorId ? { ...s, status: 'confirmed' as const } : s)
@@ -124,10 +129,11 @@ export async function confirmRamadanSponsor(year: number, night: number, sponsor
   }
 }
 
-export async function findSponsorByOrderRef(year: number, orderReference: string): Promise<{ night: number; sponsor: RamadanSponsor } | null> {
+export async function findSponsorByOrderRef(year: number, orderReference: string, tenantId?: string | null): Promise<{ night: number; sponsor: RamadanSponsor } | null> {
+  const p = tenantPrefix(tenantId)
   const r = await getRedis()
   for (let night = 1; night <= 30; night++) {
-    const key = nightKey(year, night)
+    const key = nightKey(p, year, night)
     let sponsors: RamadanSponsor[] = []
     if (r) {
       sponsors = (await r.get<RamadanSponsor[]>(key)) ?? []
@@ -142,11 +148,12 @@ export async function findSponsorByOrderRef(year: number, orderReference: string
 
 // ── Cash Slot functions (Caliph BUMI spec) ───────────────────────────────────
 
-export async function createRamadanSlot(year: number, slot: RamadanSlot): Promise<void> {
+export async function createRamadanSlot(year: number, slot: RamadanSlot, tenantId?: string | null): Promise<void> {
+  const p = tenantPrefix(tenantId)
   const r = await getRedis()
   if (r) {
-    await r.set(slotKey(year, slot.id), slot)
-    const idsKey = nightSlotIdsKey(year, slot.night)
+    await r.set(slotKey(p, year, slot.id), slot)
+    const idsKey = nightSlotIdsKey(p, year, slot.night)
     const ids = (await r.get<string[]>(idsKey)) ?? []
     await r.set(idsKey, [...ids, slot.id])
   } else {
@@ -156,21 +163,23 @@ export async function createRamadanSlot(year: number, slot: RamadanSlot): Promis
   }
 }
 
-export async function getNightSlots(year: number, night: number): Promise<RamadanSlot[]> {
+export async function getNightSlots(year: number, night: number, tenantId?: string | null): Promise<RamadanSlot[]> {
+  const p = tenantPrefix(tenantId)
   const r = await getRedis()
   if (r) {
-    const ids = (await r.get<string[]>(nightSlotIdsKey(year, night))) ?? []
+    const ids = (await r.get<string[]>(nightSlotIdsKey(p, year, night))) ?? []
     if (!ids.length) return []
-    const slots = await Promise.all(ids.map(id => r.get<RamadanSlot>(slotKey(year, id))))
+    const slots = await Promise.all(ids.map(id => r.get<RamadanSlot>(slotKey(p, year, id))))
     return slots.filter((s): s is RamadanSlot => s !== null)
   }
   const ids = memSlotIds.get(`${year}:${night}`) ?? []
   return ids.map(id => memSlots.get(`${year}:${id}`)).filter((s): s is RamadanSlot => s !== undefined)
 }
 
-export async function getRamadanSlot(year: number, slotId: string): Promise<RamadanSlot | null> {
+export async function getRamadanSlot(year: number, slotId: string, tenantId?: string | null): Promise<RamadanSlot | null> {
+  const p = tenantPrefix(tenantId)
   const r = await getRedis()
-  if (r) return r.get<RamadanSlot>(slotKey(year, slotId))
+  if (r) return r.get<RamadanSlot>(slotKey(p, year, slotId))
   return memSlots.get(`${year}:${slotId}`) ?? null
 }
 
@@ -179,7 +188,9 @@ export async function holdSlotAtomic(
   year: number,
   slotId: string,
   holdToken: string,
+  tenantId?: string | null,
 ): Promise<{ holdToken: string; expiresAt: number } | null> {
+  const p = tenantPrefix(tenantId)
   const nowSec = Math.floor(Date.now() / 1000)
   const expiresAt = nowSec + 900 // 15 minutes
 
@@ -205,7 +216,7 @@ export async function holdSlotAtomic(
       redis.call('SET', KEYS[1], cjson.encode(slot))
       return ARGV[2]
     `
-    const result = await r.eval(script, [slotKey(year, slotId)], [String(nowSec), holdToken, String(expiresAt)])
+    const result = await r.eval(script, [slotKey(p, year, slotId)], [String(nowSec), holdToken, String(expiresAt)])
     if (!result) return null
     return { holdToken, expiresAt }
   }
@@ -233,16 +244,18 @@ export async function claimSlot(
   donorEmail: string,
   donorAnonymous: boolean,
   orderReference: string,
+  tenantId?: string | null,
 ): Promise<boolean> {
+  const p = tenantPrefix(tenantId)
   const nowSec = Math.floor(Date.now() / 1000)
   const r = await getRedis()
   if (r) {
-    const slot = await r.get<RamadanSlot>(slotKey(year, slotId))
+    const slot = await r.get<RamadanSlot>(slotKey(p, year, slotId))
     if (!slot) return false
     if (slot.status !== 'HELD') return false
     if (slot.hold_token !== holdToken) return false
     if (slot.hold_expires_at && slot.hold_expires_at < nowSec) return false
-    await r.set(slotKey(year, slotId), {
+    await r.set(slotKey(p, year, slotId), {
       ...slot,
       status: 'CLAIMED_PENDING',
       donor_name: donorName,
@@ -266,23 +279,24 @@ export async function claimSlot(
   return true
 }
 
-export async function findSlotByOrderRef(year: number, orderReference: string): Promise<RamadanSlot | null> {
+export async function findSlotByOrderRef(year: number, orderReference: string, tenantId?: string | null): Promise<RamadanSlot | null> {
   for (let night = 1; night <= 30; night++) {
-    const slots = await getNightSlots(year, night)
+    const slots = await getNightSlots(year, night, tenantId)
     const found = slots.find(s => s.order_reference === orderReference)
     if (found) return found
   }
   return null
 }
 
-export async function verifySlot(year: number, slotId: string, receiptRef?: string): Promise<RamadanSlot | null> {
+export async function verifySlot(year: number, slotId: string, receiptRef?: string, tenantId?: string | null): Promise<RamadanSlot | null> {
+  const p = tenantPrefix(tenantId)
   const r = await getRedis()
   if (r) {
-    const slot = await r.get<RamadanSlot>(slotKey(year, slotId))
+    const slot = await r.get<RamadanSlot>(slotKey(p, year, slotId))
     const bookableStatuses = ['CLAIMED_PENDING', 'HELD', 'AVAILABLE']
     if (!slot || !bookableStatuses.includes(slot.status)) return null
     const updated: RamadanSlot = { ...slot, status: 'SPONSORED', sponsored_at: new Date().toISOString(), receipt_ref: receiptRef }
-    await r.set(slotKey(year, slotId), updated)
+    await r.set(slotKey(p, year, slotId), updated)
     return updated
   }
   const slot = memSlots.get(`${year}:${slotId}`)
@@ -293,16 +307,17 @@ export async function verifySlot(year: number, slotId: string, receiptRef?: stri
   return updated
 }
 
-export async function expireHeldSlots(year: number): Promise<number> {
+export async function expireHeldSlots(year: number, tenantId?: string | null): Promise<number> {
+  const p = tenantPrefix(tenantId)
   const nowSec = Math.floor(Date.now() / 1000)
   let released = 0
   const r = await getRedis()
   for (let night = 1; night <= 30; night++) {
-    const slots = await getNightSlots(year, night)
+    const slots = await getNightSlots(year, night, tenantId)
     for (const slot of slots) {
       if (slot.status !== 'HELD' || !slot.hold_expires_at || slot.hold_expires_at >= nowSec) continue
       const updated: RamadanSlot = { ...slot, status: 'AVAILABLE', hold_token: undefined, hold_expires_at: undefined }
-      if (r) await r.set(slotKey(year, slot.id), updated)
+      if (r) await r.set(slotKey(p, year, slot.id), updated)
       else memSlots.set(`${year}:${slot.id}`, updated)
       released++
     }
@@ -312,11 +327,12 @@ export async function expireHeldSlots(year: number): Promise<number> {
 
 // ── Receipt sequence number ───────────────────────────────────────────────────
 
-export async function getNextReceiptNumber(year: number): Promise<string> {
+export async function getNextReceiptNumber(year: number, tenantId?: string | null): Promise<string> {
+  const p = tenantPrefix(tenantId)
   const r = await getRedis()
   let seq: number
   if (r) {
-    seq = await r.incr(`${mp()}ramadan:${year}:receipt_seq`)
+    seq = await r.incr(`${p}ramadan:${year}:receipt_seq`)
   } else {
     const cur = memReceiptSeq.get(year) ?? 0
     seq = cur + 1
@@ -327,9 +343,8 @@ export async function getNextReceiptNumber(year: number): Promise<string> {
 
 // ── Audit event log ───────────────────────────────────────────────────────────
 
-function auditKey(year: number) { return `${mp()}ramadan:${year}:audit` }
-
-export async function appendAuditEvent(year: number, event: Omit<AuditEvent, 'id' | 'timestamp'>): Promise<void> {
+export async function appendAuditEvent(year: number, event: Omit<AuditEvent, 'id' | 'timestamp'>, tenantId?: string | null): Promise<void> {
+  const p = tenantPrefix(tenantId)
   const full: AuditEvent = {
     id: `AUD-${Math.random().toString(36).slice(2, 10).toUpperCase()}`,
     timestamp: new Date().toISOString(),
@@ -338,7 +353,7 @@ export async function appendAuditEvent(year: number, event: Omit<AuditEvent, 'id
   const r = await getRedis()
   if (r) {
     // Store as a capped list (last 1000 events)
-    const key = auditKey(year)
+    const key = auditKey(p, year)
     const existing = (await r.get<AuditEvent[]>(key)) ?? []
     const updated = [...existing, full].slice(-1000)
     await r.set(key, updated)
@@ -348,9 +363,10 @@ export async function appendAuditEvent(year: number, event: Omit<AuditEvent, 'id
   }
 }
 
-export async function getAuditEvents(year: number): Promise<AuditEvent[]> {
+export async function getAuditEvents(year: number, tenantId?: string | null): Promise<AuditEvent[]> {
+  const p = tenantPrefix(tenantId)
   const r = await getRedis()
-  if (r) return (await r.get<AuditEvent[]>(auditKey(year))) ?? []
+  if (r) return (await r.get<AuditEvent[]>(auditKey(p, year))) ?? []
   return memAudit.get(year) ?? []
 }
 

@@ -1,4 +1,4 @@
-import { db } from '@/lib/db'
+import { db, dbFor } from '@/lib/db'
 import { DONATION_CATEGORIES } from '@/types'
 import AdminOrderVerify from '@/components/admin/AdminOrderVerify'
 import AdminDonationVerify from '@/components/admin/AdminDonationVerify'
@@ -7,6 +7,7 @@ import AdminResendCoupon from '@/components/admin/AdminResendCoupon'
 import { getPendingOrders } from '@/lib/order-store'
 import { getPendingDonations } from '@/lib/donation-store'
 import { getRamadanConfig, getAllRamadanNights } from '@/lib/ramadan-store'
+import { getAdminTenantId } from '@/lib/tenant-scope'
 
 export const dynamic = 'force-dynamic'
 
@@ -16,18 +17,20 @@ function sgd(cents: number) {
 
 export default async function AdminPage() {
   const mosqueName = process.env.NEXT_PUBLIC_MOSQUE_NAME ?? 'Our Mosque'
+  const tenantId = await getAdminTenantId()
+  const scopedDb = dbFor(tenantId)
 
   const [donors, campaigns, pendingOrders, pendingDonations] = await Promise.all([
-    db.getDonors(),
-    db.getCampaigns(),
-    getPendingOrders(),
-    getPendingDonations(),
+    scopedDb.getDonors(),
+    scopedDb.getCampaigns(),
+    getPendingOrders(tenantId),
+    getPendingDonations(tenantId),
   ])
   const year = new Date().getFullYear()
   const [couponCounts, ramadanConfig, ramadanNights] = await Promise.all([
-    db.getCouponCountsByCampaign(campaigns.map((c) => c.id)),
-    getRamadanConfig(year).catch(() => null),
-    getAllRamadanNights(year).catch(() => []),
+    scopedDb.getCouponCountsByCampaign(campaigns.map((c) => c.id)),
+    getRamadanConfig(year, tenantId).catch(() => null),
+    getAllRamadanNights(year, tenantId).catch(() => []),
   ])
 
   const totalRaisedCents = donors.reduce((sum, d) => sum + d.amount, 0)

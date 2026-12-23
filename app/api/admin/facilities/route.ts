@@ -1,11 +1,13 @@
 import { NextResponse } from 'next/server'
 import { getAllFacilities, saveFacility, generateFacilityId } from '@/lib/facility-store'
 import type { Facility } from '@/types'
+import { getAdminTenantId } from '@/lib/tenant-scope'
 
 export const dynamic = 'force-dynamic'
 
 export async function GET() {
-  return NextResponse.json(await getAllFacilities())
+  const tenantId = await getAdminTenantId()
+  return NextResponse.json(await getAllFacilities(tenantId))
 }
 
 export async function POST(req: Request) {
@@ -30,6 +32,7 @@ export async function POST(req: Request) {
     created_at: new Date().toISOString(),
   }
 
-  await saveFacility(facility)
+  const tenantId = await getAdminTenantId()
+  await saveFacility(facility, tenantId)
   return NextResponse.json(facility, { status: 201 })
 }

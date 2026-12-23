@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createBoardSlot, cycleForDate } from '@/lib/board-store'
 import type { BoardSlot, BoardActivity } from '@/lib/board-store'
+import { getAdminTenantId } from '@/lib/tenant-scope'
 
 export const dynamic = 'force-dynamic'
 
@@ -34,6 +35,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ dat
     return NextResponse.json({ error: 'amount_cents and quantity are required' }, { status: 400 })
   }
 
+  const tenantId = await getAdminTenantId()
   const cycle = cycleForDate(date)
   const created: string[] = []
 
@@ -47,7 +49,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ dat
       activity: activity ?? 'JAMUAN',
       status: 'AVAILABLE',
     }
-    await createBoardSlot(slot)
+    await createBoardSlot(slot, tenantId)
     created.push(slot.id)
   }
 

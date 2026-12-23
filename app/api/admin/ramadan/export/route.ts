@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getNightSlots } from '@/lib/ramadan-store'
+import { getAdminTenantId } from '@/lib/tenant-scope'
 
 export const dynamic = 'force-dynamic'
 
@@ -15,9 +16,10 @@ function esc(v: string | number | undefined | null) {
 export async function GET(req: NextRequest) {
   if (!isAuthed(req)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
+  const tenantId = await getAdminTenantId()
   const year = new Date().getFullYear()
   const allSlots = (await Promise.all(
-    Array.from({ length: 30 }, (_, i) => getNightSlots(year, i + 1))
+    Array.from({ length: 30 }, (_, i) => getNightSlots(year, i + 1, tenantId))
   )).flat()
 
   const headers = [
