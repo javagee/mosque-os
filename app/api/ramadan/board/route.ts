@@ -1,14 +1,16 @@
-import { NextResponse } from 'next/server'
+import { NextRequest, NextResponse } from 'next/server'
 import { getRamadanConfig, getAllRamadanNights, getNightSlots } from '@/lib/ramadan-store'
 
 export const dynamic = 'force-dynamic'
 
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const mosque = req.nextUrl.searchParams.get('mosque')
+  const tenantId = mosque && mosque !== '__main__' ? mosque : null
   const year = new Date().getFullYear()
   const [config, nights, ...allNightSlots] = await Promise.all([
-    getRamadanConfig(year),
-    getAllRamadanNights(year),
-    ...Array.from({ length: 30 }, (_, i) => getNightSlots(year, i + 1)),
+    getRamadanConfig(year, tenantId),
+    getAllRamadanNights(year, tenantId),
+    ...Array.from({ length: 30 }, (_, i) => getNightSlots(year, i + 1, tenantId)),
   ])
 
   // Compact slot summary per night for the TV display

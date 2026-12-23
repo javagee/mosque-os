@@ -13,14 +13,16 @@ function generateHoldToken(): string {
 export async function POST(req: NextRequest, { params }: { params: Promise<{ slotId: string }> }) {
   const { slotId } = await params
   const year = new Date().getFullYear()
+  const body = await req.json().catch(() => ({})) as { mosque_id?: string }
+  const mosqueId = body.mosque_id ?? null
 
-  const slot = await getRamadanSlot(year, slotId)
+  const slot = await getRamadanSlot(year, slotId, mosqueId)
   if (!slot) return NextResponse.json({ error: 'Slot not found' }, { status: 404 })
 
   // booking_cutoff is advisory only — admin can still accept walk-in sponsorships after cutoff
 
   const holdToken = generateHoldToken()
-  const result = await holdSlotAtomic(year, slotId, holdToken)
+  const result = await holdSlotAtomic(year, slotId, holdToken, mosqueId)
 
   if (!result) {
     return NextResponse.json({ error: 'Slot is no longer available' }, { status: 409 })

@@ -12,10 +12,8 @@ export default async function RamadanStatusPage({ params }: { params: Promise<{ 
   const { reference } = await params
   const year = new Date().getFullYear()
 
-  const [order, slot] = await Promise.all([
-    getOrder(reference),
-    findSlotByOrderRef(year, reference),
-  ])
+  const order = await getOrder(reference)
+  const slot = await findSlotByOrderRef(year, reference, order?.mosque_id ?? null)
 
   const mosqueName = process.env.NEXT_PUBLIC_MOSQUE_NAME ?? 'Our Mosque'
 

@@ -7,12 +7,14 @@ function sgd(cents: number) {
   return new Intl.NumberFormat('en-SG', { style: 'currency', currency: 'SGD', minimumFractionDigits: 0 }).format(cents / 100)
 }
 
-export default async function DonorWallPage() {
+export default async function DonorWallPage({ searchParams }: { searchParams: Promise<{ mosque?: string }> }) {
+  const { mosque } = await searchParams
+  const tenantId = mosque && mosque !== '__main__' ? mosque : null
   const year = new Date().getFullYear()
   const [config, nights, ...allNightSlots] = await Promise.all([
-    getRamadanConfig(year),
-    getAllRamadanNights(year),
-    ...Array.from({ length: 30 }, (_, i) => getNightSlots(year, i + 1)),
+    getRamadanConfig(year, tenantId),
+    getAllRamadanNights(year, tenantId),
+    ...Array.from({ length: 30 }, (_, i) => getNightSlots(year, i + 1, tenantId)),
   ])
 
   const mosqueName = process.env.NEXT_PUBLIC_MOSQUE_NAME ?? 'Our Mosque'
@@ -39,7 +41,7 @@ export default async function DonorWallPage() {
 
       <div className="max-w-2xl mx-auto px-4 py-6">
         <div className="mb-4 flex items-center justify-between">
-          <Link href="/ramadan" className="text-sm text-[#1A3D2B] font-semibold hover:underline">← Back to board</Link>
+          <Link href={mosque ? `/ramadan?mosque=${mosque}` : '/ramadan'} className="text-sm text-[#1A3D2B] font-semibold hover:underline">← Back to board</Link>
         </div>
 
         {nightEntries.length === 0 ? (

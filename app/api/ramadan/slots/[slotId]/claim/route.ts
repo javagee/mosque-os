@@ -19,19 +19,21 @@ function generateReference(): string {
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ slotId: string }> }) {
   const { slotId } = await params
-  const { hold_token, donor_name, donor_email, donor_anonymous } = await req.json() as {
+  const { hold_token, donor_name, donor_email, donor_anonymous, mosque_id } = await req.json() as {
     hold_token: string
     donor_name: string
     donor_email: string
     donor_anonymous?: boolean
+    mosque_id?: string
   }
 
   if (!hold_token || !donor_name || !donor_email) {
     return NextResponse.json({ error: 'hold_token, donor_name and donor_email are required' }, { status: 400 })
   }
 
+  const mosqueId = mosque_id ?? null
   const year = new Date().getFullYear()
-  const slot = await getRamadanSlot(year, slotId)
+  const slot = await getRamadanSlot(year, slotId, mosqueId)
   if (!slot) return NextResponse.json({ error: 'Slot not found' }, { status: 404 })
 
   const mosqueName = process.env.NEXT_PUBLIC_MOSQUE_NAME ?? 'Our Mosque'
@@ -45,6 +47,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slo
     donor_email.trim().toLowerCase(),
     donor_anonymous ?? false,
     reference,
+    mosqueId,
   )
 
   if (!claimed) {
@@ -64,6 +67,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slo
     currency: 'sgd',
     mosque_portion: slot.amount,
     merchant_portion: 0,
+    ...(mosqueId ? { mosque_id: mosqueId } : {}),
     status: 'pending_payment',
     created_at: new Date().toISOString(),
   }
@@ -78,13 +82,13 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slo
       entity_type: 'RamadanSlot',
       entity_id: slotId,
       after: { status: 'CLAIMED_PENDING', order_reference: reference },
-    })
+    }, mosqueId)
   } catch { /* non-fatal */ }
 
   // Notify admin that a Ramadan slot was claimed and needs payment verification
   const BREVO_API_KEY = process.env.BREVO_API_KEY
   if (BREVO_API_KEY && !BREVO_API_KEY.includes('REPLACE_ME') && BREVO_API_KEY.length > 10) {
-    const adminEmail = await getAdminNotificationEmail()
+    const adminEmail = await getAdminNotificationEmail(mosqueId)
     if (adminEmail) {
       const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'https://mosque-os-ai.vercel.app'
       const mosqueName = process.env.NEXT_PUBLIC_MOSQUE_NAME ?? 'Our Mosque'

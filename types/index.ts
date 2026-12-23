@@ -127,6 +127,7 @@ export type OrderStatus = 'pending_payment' | 'pending_verification' | 'verified
 export interface Order {
   reference: string
   campaign_id: string
+  mosque_id?: string
   campaign_name: string
   merchant_name: string
   buyer_name: string

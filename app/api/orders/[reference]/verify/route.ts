@@ -160,9 +160,10 @@ export async function POST(
     try {
       const { findSlotByOrderRef, verifySlot: verifyRamadanSlot, getNextReceiptNumber } = await import('@/lib/ramadan-store')
       const year = new Date().getFullYear()
-      slot = await findSlotByOrderRef(year, order.reference)
-      receiptRef = await getNextReceiptNumber(year)
-      if (slot) await verifyRamadanSlot(year, slot.id, receiptRef)
+      const mosqueId = order.mosque_id ?? null
+      slot = await findSlotByOrderRef(year, order.reference, mosqueId)
+      receiptRef = await getNextReceiptNumber(year, mosqueId)
+      if (slot) await verifyRamadanSlot(year, slot.id, receiptRef, mosqueId)
     } catch (e) {
       console.error('Failed to mark Ramadan slot as sponsored:', e)
     }
@@ -177,7 +178,7 @@ export async function POST(
         entity_id: slot?.id ?? order.reference,
         after: { status: 'SPONSORED', order_reference: order.reference },
         note: `Payment verified for ${order.buyer_name}`,
-      })
+      }, order.mosque_id ?? null)
     } catch (e) {
       console.error('Audit log failed:', e)
     }
@@ -270,7 +271,7 @@ export async function POST(
       await fetch(`${appUrl}/api/ramadan/confirm`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ reference: order.reference }),
+        body: JSON.stringify({ reference: order.reference, mosque_id: order.mosque_id ?? undefined }),
       })
     } catch (e) {
       console.error('Failed to confirm Ramadan sponsor:', e)

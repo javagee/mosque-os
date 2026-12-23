@@ -41,7 +41,7 @@ function SlotButton({ slot, loading, onSelect }: { slot: RamadanSlot; loading: b
   )
 }
 
-export default function SlotGrid({ slots, night }: { slots: RamadanSlot[]; night: number }) {
+export default function SlotGrid({ slots, night, mosqueId }: { slots: RamadanSlot[]; night: number; mosqueId?: string }) {
   const router = useRouter()
   const [step, setStep] = useState<Step>('grid')
   const [selected, setSelected] = useState<RamadanSlot | null>(null)
@@ -73,7 +73,11 @@ export default function SlotGrid({ slots, night }: { slots: RamadanSlot[]; night
     setLoading(true)
     setError('')
     try {
-      const res = await fetch(`/api/ramadan/slots/${slot.id}/hold`, { method: 'POST' })
+      const res = await fetch(`/api/ramadan/slots/${slot.id}/hold`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mosque_id: mosqueId }),
+      })
       if (!res.ok) {
         const data = await res.json()
         setError(data.error ?? 'This slot is no longer available')
@@ -104,7 +108,7 @@ export default function SlotGrid({ slots, night }: { slots: RamadanSlot[]; night
       const res = await fetch(`/api/ramadan/slots/${selected.id}/claim`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ hold_token: holdToken, donor_name: name.trim(), donor_email: email.trim(), donor_anonymous: anonymous }),
+        body: JSON.stringify({ hold_token: holdToken, donor_name: name.trim(), donor_email: email.trim(), donor_anonymous: anonymous, mosque_id: mosqueId ?? null }),
       })
       if (!res.ok) {
         const data = await res.json()

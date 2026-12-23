@@ -18,7 +18,7 @@ function generateReference(): string {
 }
 
 export async function POST(req: NextRequest) {
-  const { night, donor_name, donor_email, amount, message, anonymous, year: reqYear } =
+  const { night, donor_name, donor_email, amount, message, anonymous, year: reqYear, mosque_id } =
     await req.json() as {
       night: number
       donor_name: string
@@ -27,7 +27,9 @@ export async function POST(req: NextRequest) {
       message?: string
       anonymous?: boolean
       year?: number
+      mosque_id?: string
     }
+  const tenantId = mosque_id ?? null
 
   if (!night || night < 1 || night > 30) {
     return NextResponse.json({ error: 'Invalid night number' }, { status: 400 })
@@ -68,12 +70,13 @@ export async function POST(req: NextRequest) {
     currency: 'sgd',
     mosque_portion: amount,
     merchant_portion: 0,
+    ...(tenantId ? { mosque_id: tenantId } : {}),
     status: 'pending_payment',
     created_at: new Date().toISOString(),
   }
 
   await Promise.all([
-    addRamadanSponsor(year, night, sponsor),
+    addRamadanSponsor(year, night, sponsor, tenantId),
     saveOrder(order),
   ])
 

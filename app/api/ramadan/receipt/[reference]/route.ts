@@ -9,10 +9,9 @@ export async function GET(_req: Request, { params }: { params: Promise<{ referen
   const { reference } = await params
   const year = new Date().getFullYear()
 
-  const [order, slot] = await Promise.all([
-    getOrder(reference),
-    findSlotByOrderRef(year, reference),
-  ])
+  const order = await getOrder(reference)
+  const mosqueId = order?.mosque_id ?? null
+  const slot = await findSlotByOrderRef(year, reference, mosqueId)
 
   if (!order || order.campaign_id !== 'ramadan-slot' || order.status !== 'verified' || !slot?.receipt_ref) {
     return NextResponse.json({ error: 'Receipt not available' }, { status: 404 })
