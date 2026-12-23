@@ -25,7 +25,7 @@ const STATUS_STYLES: Record<string, string> = {
 }
 
 function CreateFacilityForm({ onCreated }: { onCreated: (f: Facility) => void }) {
-  const EMPTY_FORM = { name: '', type: '', description: '', building: '', level: '', room: '', capacity: '', image_url: '', open_time: '', close_time: '', min_notice_hours: '', amenities: [] as string[] }
+  const EMPTY_FORM = { name: '', type: '', description: '', building: '', level: '', room: '', capacity: '', image_url: '', open_time: '', close_time: '', min_notice_hours: '', price_per_hour: '', price_flat: '', amenities: [] as string[] }
   const [form, setForm] = useState(EMPTY_FORM)
   const [loading, setLoading] = useState(false)
   const [uploading, setUploading] = useState(false)
@@ -80,6 +80,8 @@ function CreateFacilityForm({ onCreated }: { onCreated: (f: Facility) => void })
           open_time: form.open_time || undefined,
           close_time: form.close_time || undefined,
           min_notice_hours: form.min_notice_hours ? Number(form.min_notice_hours) : undefined,
+          price_per_hour: form.price_per_hour !== '' ? Math.round(parseFloat(form.price_per_hour) * 100) : undefined,
+          price_flat: form.price_flat !== '' ? Math.round(parseFloat(form.price_flat) * 100) : undefined,
         }),
       })
       const data = await res.json()
@@ -149,6 +151,18 @@ function CreateFacilityForm({ onCreated }: { onCreated: (f: Facility) => void })
           <input type="number" min={0} value={form.min_notice_hours} onChange={set('min_notice_hours')}
             className="w-full px-3 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-[#1A3D2B]"
             placeholder="e.g. 48" />
+        </div>
+        <div>
+          <label className="block text-xs font-semibold text-gray-600 mb-1.5">Rate / hour (SGD, 0 = free)</label>
+          <input type="number" min={0} step="0.01" value={form.price_per_hour} onChange={set('price_per_hour')}
+            className="w-full px-3 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-[#1A3D2B]"
+            placeholder="e.g. 50.00" />
+        </div>
+        <div>
+          <label className="block text-xs font-semibold text-gray-600 mb-1.5">Flat rate / session (SGD, 0 = free)</label>
+          <input type="number" min={0} step="0.01" value={form.price_flat} onChange={set('price_flat')}
+            className="w-full px-3 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-[#1A3D2B]"
+            placeholder="e.g. 200.00" />
         </div>
         <div>
           <label className="block text-xs font-semibold text-gray-600 mb-1.5">Opens</label>
@@ -353,6 +367,13 @@ export default function AdminFacilitiesClient({
                   {f.description && <p className="text-xs text-gray-400">{f.description}</p>}
                 </div>
                 {f.capacity && <span className="text-xs text-gray-400">{f.capacity} pax</span>}
+                {(f.price_per_hour != null || f.price_flat != null) && (
+                  <span className="text-xs text-[#1A3D2B] font-semibold">
+                    {f.price_per_hour != null && f.price_per_hour > 0 ? `S$${(f.price_per_hour/100).toFixed(0)}/hr` : ''}
+                    {f.price_flat != null && f.price_flat > 0 ? `${f.price_per_hour ? ' · ' : ''}S$${(f.price_flat/100).toFixed(0)} flat` : ''}
+                    {(f.price_per_hour === 0 || f.price_flat === 0) && (!f.price_per_hour && !f.price_flat) ? '' : (f.price_per_hour === 0 && f.price_flat === 0) ? 'Free' : ''}
+                  </span>
+                )}
               </div>
             ))}
           </div>

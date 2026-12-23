@@ -36,6 +36,9 @@ export default async function FacilitiesPage() {
                       <h2 className="font-bold text-[#1A3D2B] text-base">{f.name}</h2>
                       {f.description && <p className="text-gray-500 text-sm mt-1">{f.description}</p>}
                       {f.capacity && <p className="text-xs text-gray-400 mt-2">Capacity: {f.capacity} pax</p>}
+                      {f.price_per_hour != null && f.price_per_hour > 0 && <p className="text-xs font-semibold text-[#1A3D2B] mt-1">S${(f.price_per_hour/100).toFixed(0)}/hr</p>}
+                      {f.price_flat != null && f.price_flat > 0 && <p className="text-xs font-semibold text-[#1A3D2B] mt-1">S${(f.price_flat/100).toFixed(0)} flat rate</p>}
+                      {f.price_per_hour === 0 && f.price_flat === 0 && <p className="text-xs font-semibold text-emerald-600 mt-1">Free</p>}
                     </div>
                     <span className="flex-shrink-0 px-2.5 py-1 rounded-lg bg-[#1A3D2B]/10 text-[#1A3D2B] text-xs font-semibold">
                       Book →

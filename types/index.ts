@@ -309,6 +309,8 @@ export interface Facility {
   open_time?: string        // HH:MM e.g. '08:00'
   close_time?: string       // HH:MM e.g. '22:00'
   min_notice_hours?: number // minimum hours before booking start
+  price_per_hour?: number   // SGD cents, 0 = free
+  price_flat?: number       // SGD cents flat rate per session, 0 = free
   active: boolean
   created_at: string
 }

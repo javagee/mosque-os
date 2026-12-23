@@ -16,7 +16,7 @@ function ordinal(n: number) {
   return n + (s[(v - 20) % 10] || s[v] || s[0])
 }
 
-function NightCard({ night, slots }: { night: RamadanNightData; slots?: SlotSummary }) {
+function NightCard({ night, slots, basePath = '/ramadan' }: { night: RamadanNightData; slots?: SlotSummary; basePath?: string }) {
   const pct = Math.min(100, Math.round((night.raised / night.target) * 100))
   const topSponsor = night.sponsors.find(s => s.status === 'confirmed')
   const pendingCount = night.sponsors.filter(s => s.status === 'pending').length
@@ -29,7 +29,7 @@ function NightCard({ night, slots }: { night: RamadanNightData; slots?: SlotSumm
       : 'bg-white border-gray-200 text-gray-800'
 
   return (
-    <Link href={`/ramadan/${night.night}`}>
+    <Link href={`${basePath}/${night.night}`}>
       <div className={`rounded-2xl border p-3 h-full flex flex-col gap-1.5 hover:shadow-md transition-shadow cursor-pointer ${cardClass}`}>
         <div className="flex items-start justify-between gap-1">
           <div>
@@ -92,12 +92,12 @@ function NightCard({ night, slots }: { night: RamadanNightData; slots?: SlotSumm
   )
 }
 
-export default async function RamadanPage() {
+export async function renderRamadanPage(tenantId?: string | null, basePath = '/ramadan') {
   const year = new Date().getFullYear()
   const [config, nights, ...allNightSlots] = await Promise.all([
-    getRamadanConfig(year),
-    getAllRamadanNights(year),
-    ...Array.from({ length: 30 }, (_, i) => getNightSlots(year, i + 1)),
+    getRamadanConfig(year, tenantId),
+    getAllRamadanNights(year, tenantId),
+    ...Array.from({ length: 30 }, (_, i) => getNightSlots(year, i + 1, tenantId)),
   ])
 
   const slotSummary: Record<number, SlotSummary> = {}
@@ -113,7 +113,12 @@ export default async function RamadanPage() {
     }
   })
 
-  const mosqueName = process.env.NEXT_PUBLIC_MOSQUE_NAME ?? 'Our Mosque'
+  let mosqueName = process.env.NEXT_PUBLIC_MOSQUE_NAME ?? 'Our Mosque'
+  if (tenantId) {
+    const { getTenant } = await import('@/lib/tenant-store')
+    const t = await getTenant(tenantId)
+    if (t?.name) mosqueName = t.name
+  }
   const sponsoredCount = nights.filter(n => n.status === 'sponsored').length
   const totalRaised = nights.reduce((s, n) => s + n.raised, 0)
   const totalSlots = Object.values(slotSummary).reduce((s, v) => s + v.total, 0)
@@ -172,13 +177,13 @@ export default async function RamadanPage() {
           <>
             <div className="flex items-center justify-between mb-4">
               <h2 className="font-bold text-[#1A3D2B] text-sm">Select a night to sponsor</h2>
-              <Link href="/ramadan/wall" className="text-xs font-semibold text-[#1A3D2B] hover:underline">Donor wall →</Link>
+              <Link href={`${basePath}/wall`} className="text-xs font-semibold text-[#1A3D2B] hover:underline">Donor wall →</Link>
             </div>
 
             {/* 30-night grid */}
             <div className="grid grid-cols-3 sm:grid-cols-5 gap-2 md:gap-3">
               {nights.map(night => (
-                <NightCard key={night.night} night={night} slots={slotSummary[night.night]} />
+                <NightCard key={night.night} night={night} slots={slotSummary[night.night]} basePath={basePath} />
               ))}
             </div>
 
@@ -208,4 +213,8 @@ export default async function RamadanPage() {
       </div>
     </main>
   )
+}
+
+export default function RamadanPage() {
+  return renderRamadanPage()
 }
