@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createRamadanSlot, getNightSlots } from '@/lib/ramadan-store'
 import type { RamadanSlot } from '@/types'
+import { getAdminTenantId } from '@/lib/tenant-scope'
 
 export const dynamic = 'force-dynamic'
 
@@ -35,7 +36,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ nigh
   if (!isAuthed(req)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const { night } = await params
   const year = new Date().getFullYear()
-  const slots = await getNightSlots(year, parseInt(night))
+  const tenantId = await getAdminTenantId()
+  const slots = await getNightSlots(year, parseInt(night), tenantId)
   return NextResponse.json(slots)
 }
 
@@ -60,6 +62,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ nig
   if (!meal_civil_date || !/^\d{4}-\d{2}-\d{2}$/.test(meal_civil_date)) return NextResponse.json({ error: 'meal_civil_date required (YYYY-MM-DD)' }, { status: 400 })
 
   const year = new Date().getFullYear()
+  const tenantId = await getAdminTenantId()
   const bookingCutoff = computeBookingCutoff(meal_type, meal_civil_date)
   const now = new Date().toISOString()
 
@@ -75,7 +78,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ nig
       booking_cutoff_at: bookingCutoff,
       created_at: now,
     }
-    await createRamadanSlot(year, slot)
+    await createRamadanSlot(year, slot, tenantId)
     created.push(slot)
   }
 
@@ -87,7 +90,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ nig
       entity_type: 'RamadanSlot',
       entity_id: `night-${nightNum}`,
       after: { quantity, amount_cents, meal_type, meal_civil_date, booking_cutoff: bookingCutoff },
-    })
+    }, tenantId)
   } catch { /* non-fatal */ }
 
   return NextResponse.json({ created: created.length, slots: created })

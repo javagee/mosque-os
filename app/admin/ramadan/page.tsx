@@ -21,9 +21,9 @@ export default async function AdminRamadanPage({
   const currentYear = new Date().getFullYear()
   const year = yearParam ? Math.max(2024, Math.min(2030, parseInt(yearParam) || currentYear)) : currentYear
   const [config, nights, ...allNightSlots] = await Promise.all([
-    getRamadanConfig(year),
-    getAllRamadanNights(year),
-    ...Array.from({ length: 30 }, (_, i) => getNightSlots(year, i + 1)),
+    getRamadanConfig(year, tenantId),
+    getAllRamadanNights(year, tenantId),
+    ...Array.from({ length: 30 }, (_, i) => getNightSlots(year, i + 1, tenantId)),
   ])
 
   const slots = (allNightSlots as RamadanSlot[][]).flat()
