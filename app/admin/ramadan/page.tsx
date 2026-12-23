@@ -50,7 +50,7 @@ export default async function AdminRamadanPage({
             <p className="text-sm text-gray-400 mt-0.5">Manage the 30-night Ramadan giving board</p>
           </div>
           <a
-            href="/ramadan"
+            href={tenantId ? `/ramadan?mosque=${tenantId}` : '/ramadan'}
             target="_blank"
             rel="noopener noreferrer"
             className="flex items-center gap-1.5 px-4 py-2 rounded-xl border border-gray-200 text-gray-600 text-sm font-semibold hover:border-[#1A3D2B] hover:text-[#1A3D2B] transition-colors whitespace-nowrap"
