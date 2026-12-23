@@ -44,6 +44,15 @@ export default async function FacilityDetailPage({ params }: { params: Promise<{
               {facility.min_notice_hours && (
                 <span>Min notice: <span className="font-medium text-gray-800">{facility.min_notice_hours}h</span></span>
               )}
+              {facility.price_per_hour != null && facility.price_per_hour > 0 && (
+                <span>Rate: <span className="font-medium text-[#1A3D2B]">S${(facility.price_per_hour / 100).toFixed(0)}/hr</span></span>
+              )}
+              {facility.price_flat != null && facility.price_flat > 0 && (
+                <span>Flat rate: <span className="font-medium text-[#1A3D2B]">S${(facility.price_flat / 100).toFixed(0)}/session</span></span>
+              )}
+              {facility.price_per_hour === 0 && facility.price_flat === 0 && (
+                <span className="font-semibold text-emerald-600">Free</span>
+              )}
             </div>
             {facility.amenities && facility.amenities.length > 0 && (
               <div>
