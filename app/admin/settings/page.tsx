@@ -1,6 +1,7 @@
 import { getAdminNotificationEmail, getEnableZakat, getTransactionCount, getAnnualAllocation, getMosqueProfile } from '@/lib/settings-store'
 import AdminSidebarLayout from '@/components/admin/AdminSidebarLayout'
 import AdminSettingsForm from './AdminSettingsForm'
+import { getAdminTenantId, getMosqueName } from '@/lib/tenant-scope'
 
 export const dynamic = 'force-dynamic'
 
@@ -13,7 +14,8 @@ export default async function AdminSettingsPage() {
     getAnnualAllocation(),
     getMosqueProfile(),
   ])
-  const mosqueName = process.env.NEXT_PUBLIC_MOSQUE_NAME ?? 'Our Mosque'
+  const tenantId = await getAdminTenantId()
+  const mosqueName = await getMosqueName(tenantId)
 
   return (
     <AdminSidebarLayout mosqueName={mosqueName}>

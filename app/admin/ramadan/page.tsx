@@ -2,6 +2,7 @@ import AdminSidebarLayout from '@/components/admin/AdminSidebarLayout'
 import { getRamadanConfig, getAllRamadanNights, getNightSlots } from '@/lib/ramadan-store'
 import RamadanAdminConfig from './RamadanAdminConfig'
 import type { RamadanSlot } from '@/types'
+import { getAdminTenantId, getMosqueName } from '@/lib/tenant-scope'
 
 export const dynamic = 'force-dynamic'
 
@@ -14,7 +15,8 @@ export default async function AdminRamadanPage({
 }: {
   searchParams: Promise<{ year?: string }>
 }) {
-  const mosqueName = process.env.NEXT_PUBLIC_MOSQUE_NAME ?? 'Our Mosque'
+  const tenantId = await getAdminTenantId()
+  const mosqueName = await getMosqueName(tenantId)
   const { year: yearParam } = await searchParams
   const currentYear = new Date().getFullYear()
   const year = yearParam ? Math.max(2024, Math.min(2030, parseInt(yearParam) || currentYear)) : currentYear

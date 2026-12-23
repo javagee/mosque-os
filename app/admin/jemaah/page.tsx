@@ -1,11 +1,13 @@
 import AdminSidebarLayout from '@/components/admin/AdminSidebarLayout'
 import { getAllJemaah, getCheckIns } from '@/lib/jemaah-store'
 import AddMemberForm from './AddMemberForm'
+import { getAdminTenantId, getMosqueName } from '@/lib/tenant-scope'
 
 export const dynamic = 'force-dynamic'
 
 export default async function AdminJemaahPage() {
-  const mosqueName = process.env.NEXT_PUBLIC_MOSQUE_NAME ?? 'Our Mosque'
+  const tenantId = await getAdminTenantId()
+  const mosqueName = await getMosqueName(tenantId)
   const today = new Date().toISOString().slice(0, 10)
 
   const [members, todayCheckIns] = await Promise.all([

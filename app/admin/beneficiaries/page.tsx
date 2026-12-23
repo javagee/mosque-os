@@ -17,6 +17,7 @@ const JURISDICTIONS = ['SG', 'MY-JHR', 'MY-KUL', 'MY-SEL', 'MY-KED', 'ID-BWI', '
 
 export default function BeneficiariesPage() {
   const [all, setAll] = useState<Beneficiary[]>([])
+  const [mosqueName, setMosqueName] = useState(process.env.NEXT_PUBLIC_MOSQUE_NAME ?? 'Our Mosque')
   const [loading, setLoading] = useState(true)
   const [seeding, setSeeding] = useState(false)
   const [filterCategory, setFilterCategory] = useState<AsnafCategory | 'all'>('all')
@@ -36,6 +37,7 @@ export default function BeneficiariesPage() {
   }, [])
 
   useEffect(() => { load() }, [load])
+  useEffect(() => { fetch('/api/admin/me').then(r => r.ok ? r.json() : null).then(d => { if (d?.mosqueName) setMosqueName(d.mosqueName) }) }, [])
 
   const filtered = all.filter(b => {
     if (filterCategory !== 'all' && b.asnaf_category !== filterCategory) return false
@@ -86,7 +88,7 @@ export default function BeneficiariesPage() {
   }, {} as Record<AsnafCategory, number>)
 
   return (
-    <AdminSidebarLayout mosqueName={process.env.NEXT_PUBLIC_MOSQUE_NAME}>
+    <AdminSidebarLayout mosqueName={mosqueName}>
       <div className="p-4 sm:p-6 space-y-4 sm:space-y-6 max-w-5xl">
 
         {/* Header */}

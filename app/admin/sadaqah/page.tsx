@@ -30,6 +30,7 @@ export default function AdminSadaqahPage() {
   const [funds, setFunds] = useState<SadaqahFund[]>([])
   const [allocations, setAllocations] = useState<SadaqahAllocation[]>([])
   const [claimsByAlloc, setClaimsByAlloc] = useState<Record<string, SadaqahClaim>>({})
+  const [mosqueName, setMosqueName] = useState(process.env.NEXT_PUBLIC_MOSQUE_NAME ?? 'Our Mosque')
   const [loading, setLoading] = useState(true)
   const [seeding, setSeeding] = useState(false)
   const [actionLoading, setActionLoading] = useState<Record<string, boolean>>({})
@@ -73,6 +74,7 @@ export default function AdminSadaqahPage() {
   }, [])
 
   useEffect(() => { load() }, [load])
+  useEffect(() => { fetch('/api/admin/me').then(r => r.ok ? r.json() : null).then(d => { if (d?.mosqueName) setMosqueName(d.mosqueName) }) }, [])
 
   async function handleSeed() {
     setSeeding(true)
@@ -141,7 +143,7 @@ export default function AdminSadaqahPage() {
   const appUrl = typeof window !== 'undefined' ? (process.env.NEXT_PUBLIC_APP_URL ?? window.location.origin) : ''
 
   return (
-    <AdminSidebarLayout mosqueName={process.env.NEXT_PUBLIC_MOSQUE_NAME}>
+    <AdminSidebarLayout mosqueName={mosqueName}>
       <div className="p-4 sm:p-6 space-y-4 sm:space-y-6 max-w-5xl">
 
         {/* Header */}

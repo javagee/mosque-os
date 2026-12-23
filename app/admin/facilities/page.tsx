@@ -1,11 +1,13 @@
 import AdminSidebarLayout from '@/components/admin/AdminSidebarLayout'
 import { getAllFacilities, getPendingBookings, getAllBookings } from '@/lib/facility-store'
 import AdminFacilitiesClient from './AdminFacilitiesClient'
+import { getAdminTenantId, getMosqueName } from '@/lib/tenant-scope'
 
 export const dynamic = 'force-dynamic'
 
 export default async function AdminFacilitiesPage() {
-  const mosqueName = process.env.NEXT_PUBLIC_MOSQUE_NAME ?? 'Our Mosque'
+  const tenantId = await getAdminTenantId()
+  const mosqueName = await getMosqueName(tenantId)
 
   const [facilities, pendingBookings, allBookings] = await Promise.all([
     getAllFacilities(),

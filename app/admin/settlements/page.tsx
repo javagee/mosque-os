@@ -2,6 +2,7 @@ import { db } from '@/lib/db'
 import AdminSidebarLayout from '@/components/admin/AdminSidebarLayout'
 import SettlementMerchant from '@/components/admin/SettlementMerchant'
 import type { Coupon } from '@/types'
+import { getAdminTenantId, getMosqueName } from '@/lib/tenant-scope'
 
 export const dynamic = 'force-dynamic'
 
@@ -23,7 +24,8 @@ function groupByMerchant(coupons: Coupon[]) {
 
 export default async function SettlementsPage() {
   const redeemedCoupons = await db.getRedeemedCoupons()
-  const mosqueName = process.env.NEXT_PUBLIC_MOSQUE_NAME ?? 'Our Mosque'
+  const tenantId = await getAdminTenantId()
+  const mosqueName = await getMosqueName(tenantId)
   const byMerchant = groupByMerchant(redeemedCoupons)
 
 

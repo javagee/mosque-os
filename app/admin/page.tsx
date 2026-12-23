@@ -7,7 +7,7 @@ import AdminResendCoupon from '@/components/admin/AdminResendCoupon'
 import { getPendingOrders } from '@/lib/order-store'
 import { getPendingDonations } from '@/lib/donation-store'
 import { getRamadanConfig, getAllRamadanNights } from '@/lib/ramadan-store'
-import { getAdminTenantId } from '@/lib/tenant-scope'
+import { getAdminTenantId, getMosqueName } from '@/lib/tenant-scope'
 
 export const dynamic = 'force-dynamic'
 
@@ -16,8 +16,8 @@ function sgd(cents: number) {
 }
 
 export default async function AdminPage() {
-  const mosqueName = process.env.NEXT_PUBLIC_MOSQUE_NAME ?? 'Our Mosque'
   const tenantId = await getAdminTenantId()
+  const mosqueName = await getMosqueName(tenantId)
   const scopedDb = dbFor(tenantId)
 
   const [donors, campaigns, pendingOrders, pendingDonations] = await Promise.all([

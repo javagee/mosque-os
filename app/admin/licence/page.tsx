@@ -1,4 +1,5 @@
 import AdminSidebarLayout from '@/components/admin/AdminSidebarLayout'
+import { getAdminTenantId, getMosqueName } from '@/lib/tenant-scope'
 
 export const dynamic = 'force-dynamic'
 
@@ -49,8 +50,9 @@ const STATUS_CONFIG = {
   expired:        { label: 'Expired',        color: 'bg-red-100 text-red-600 border-red-200' },
 }
 
-export default function LicencePage() {
-  const mosqueName = process.env.NEXT_PUBLIC_MOSQUE_NAME ?? 'Mosque'
+export default async function LicencePage() {
+  const tenantId = await getAdminTenantId()
+  const mosqueName = await getMosqueName(tenantId)
 
   return (
     <AdminSidebarLayout mosqueName={mosqueName}>

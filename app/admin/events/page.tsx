@@ -1,11 +1,13 @@
 import AdminSidebarLayout from '@/components/admin/AdminSidebarLayout'
 import { getAllEvents, getEventRegistrations } from '@/lib/event-store'
 import AdminEventsClient from './AdminEventsClient'
+import { getAdminTenantId, getMosqueName } from '@/lib/tenant-scope'
 
 export const dynamic = 'force-dynamic'
 
 export default async function AdminEventsPage() {
-  const mosqueName = process.env.NEXT_PUBLIC_MOSQUE_NAME ?? 'Our Mosque'
+  const tenantId = await getAdminTenantId()
+  const mosqueName = await getMosqueName(tenantId)
   const events = await getAllEvents()
 
   const registrationsByEvent: Record<string, Awaited<ReturnType<typeof getEventRegistrations>>> = {}

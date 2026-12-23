@@ -6,6 +6,7 @@ import { getAllOrders, getPendingOrders } from '@/lib/order-store'
 import { getPendingDonations } from '@/lib/donation-store'
 import type { Order, Coupon, Donor } from '@/types'
 import { WeeklyChart, ChannelDonut, CouponStatus, SettlementPipeline } from './FinanceCharts'
+import { getAdminTenantId, getMosqueName } from '@/lib/tenant-scope'
 
 export const dynamic = 'force-dynamic'
 
@@ -98,7 +99,8 @@ function buildRecentActivity(orders: Order[], donors: Donor[]): RecentActivity[]
 }
 
 export default async function FinancePage() {
-  const mosqueName = process.env.NEXT_PUBLIC_MOSQUE_NAME ?? 'Al-Noor Mosque'
+  const tenantId = await getAdminTenantId()
+  const mosqueName = await getMosqueName(tenantId)
 
   const [orders, campaigns, donors, redeemedCoupons, pendingOrders, pendingDonations] = await Promise.all([
     getAllOrders(),

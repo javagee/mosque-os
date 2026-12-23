@@ -28,6 +28,7 @@ const CURRENCIES = ['USD', 'GBP', 'EUR', 'SGD', 'SAR', 'AED', 'JOD', 'MYR']
 export default function AdminWaqfPage() {
   const [assets, setAssets] = useState<AssetWithMeta[]>([])
   const [txsByAsset, setTxsByAsset] = useState<Record<string, WaqfTransaction[]>>({})
+  const [mosqueName, setMosqueName] = useState(process.env.NEXT_PUBLIC_MOSQUE_NAME ?? 'Our Mosque')
   const [loading, setLoading] = useState(true)
   const [seeding, setSeeding] = useState(false)
 
@@ -67,6 +68,7 @@ export default function AdminWaqfPage() {
   }, [])
 
   useEffect(() => { load() }, [load])
+  useEffect(() => { fetch('/api/admin/me').then(r => r.ok ? r.json() : null).then(d => { if (d?.mosqueName) setMosqueName(d.mosqueName) }) }, [])
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault()
@@ -153,7 +155,7 @@ export default function AdminWaqfPage() {
   const totalShareholders = assets.reduce((s, a) => s + a.confirmed_shareholders, 0)
 
   return (
-    <AdminSidebarLayout mosqueName={process.env.NEXT_PUBLIC_MOSQUE_NAME}>
+    <AdminSidebarLayout mosqueName={mosqueName}>
       <div className="p-4 sm:p-6 space-y-4 sm:space-y-6">
         {/* Header */}
         <div className="flex items-start justify-between gap-4 flex-wrap">
