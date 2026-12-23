@@ -24,13 +24,38 @@ const STATUS_STYLES: Record<string, string> = {
   cancelled: 'bg-gray-100 text-gray-500',
 }
 
-function CreateFacilityForm({ onCreated }: { onCreated: (f: Facility) => void }) {
-  const EMPTY_FORM = { name: '', type: '', description: '', building: '', level: '', room: '', capacity: '', image_url: '', open_time: '', close_time: '', min_notice_hours: '', price_per_hour: '', price_flat: '', amenities: [] as string[] }
-  const [form, setForm] = useState(EMPTY_FORM)
+const EMPTY_FORM = { name: '', type: '', description: '', building: '', level: '', room: '', capacity: '', image_url: '', open_time: '', close_time: '', min_notice_hours: '', price_per_hour: '', price_flat: '', amenities: [] as string[] }
+
+function facilityToForm(f: Facility): typeof EMPTY_FORM {
+  return {
+    name: f.name,
+    type: f.type ?? '',
+    description: f.description ?? '',
+    building: f.building ?? '',
+    level: f.level ?? '',
+    room: f.room ?? '',
+    capacity: f.capacity != null ? String(f.capacity) : '',
+    image_url: f.image_url ?? '',
+    open_time: f.open_time ?? '',
+    close_time: f.close_time ?? '',
+    min_notice_hours: f.min_notice_hours != null ? String(f.min_notice_hours) : '',
+    price_per_hour: f.price_per_hour != null ? String(f.price_per_hour / 100) : '',
+    price_flat: f.price_flat != null ? String(f.price_flat / 100) : '',
+    amenities: f.amenities ?? [],
+  }
+}
+
+function FacilityForm({ editingFacility, onSaved, onCancel }: {
+  editingFacility: Facility | null
+  onSaved: (f: Facility) => void
+  onCancel: () => void
+}) {
+  const [form, setForm] = useState(editingFacility ? facilityToForm(editingFacility) : EMPTY_FORM)
   const [loading, setLoading] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
+  const isEdit = editingFacility != null
 
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
     setForm(f => ({ ...f, [k]: e.target.value }))
@@ -63,31 +88,32 @@ function CreateFacilityForm({ onCreated }: { onCreated: (f: Facility) => void })
     if (!form.name.trim()) { setError('Name is required'); return }
     setLoading(true)
     setError('')
+    const payload = {
+      name: form.name,
+      type: form.type || undefined,
+      description: form.description || undefined,
+      building: form.building || undefined,
+      level: form.level || undefined,
+      room: form.room || undefined,
+      capacity: form.capacity ? Number(form.capacity) : undefined,
+      image_url: form.image_url || undefined,
+      amenities: form.amenities.length ? form.amenities : undefined,
+      open_time: form.open_time || undefined,
+      close_time: form.close_time || undefined,
+      min_notice_hours: form.min_notice_hours ? Number(form.min_notice_hours) : undefined,
+      price_per_hour: form.price_per_hour !== '' ? Math.round(parseFloat(form.price_per_hour) * 100) : undefined,
+      price_flat: form.price_flat !== '' ? Math.round(parseFloat(form.price_flat) * 100) : undefined,
+    }
     try {
-      const res = await fetch('/api/admin/facilities', {
-        method: 'POST',
+      const url = isEdit ? `/api/admin/facilities/${editingFacility!.id}` : '/api/admin/facilities'
+      const res = await fetch(url, {
+        method: isEdit ? 'PATCH' : 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name: form.name,
-          type: form.type || undefined,
-          description: form.description || undefined,
-          building: form.building || undefined,
-          level: form.level || undefined,
-          room: form.room || undefined,
-          capacity: form.capacity ? Number(form.capacity) : undefined,
-          image_url: form.image_url || undefined,
-          amenities: form.amenities.length ? form.amenities : undefined,
-          open_time: form.open_time || undefined,
-          close_time: form.close_time || undefined,
-          min_notice_hours: form.min_notice_hours ? Number(form.min_notice_hours) : undefined,
-          price_per_hour: form.price_per_hour !== '' ? Math.round(parseFloat(form.price_per_hour) * 100) : undefined,
-          price_flat: form.price_flat !== '' ? Math.round(parseFloat(form.price_flat) * 100) : undefined,
-        }),
+        body: JSON.stringify(payload),
       })
       const data = await res.json()
       if (!res.ok) { setError(data.error ?? 'Failed'); return }
-      onCreated(data)
-      setForm(EMPTY_FORM)
+      onSaved(data)
     } catch {
       setError('Network error')
     } finally {
@@ -97,7 +123,10 @@ function CreateFacilityForm({ onCreated }: { onCreated: (f: Facility) => void })
 
   return (
     <form onSubmit={handleSubmit} className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 space-y-4">
-      <h2 className="font-bold text-[#1A3D2B] text-base">Add facility</h2>
+      <div className="flex items-center justify-between">
+        <h2 className="font-bold text-[#1A3D2B] text-base">{isEdit ? 'Edit facility' : 'Add facility'}</h2>
+        <button type="button" onClick={onCancel} className="text-gray-400 hover:text-gray-600 text-xl leading-none">×</button>
+      </div>
 
       <div className="grid grid-cols-2 gap-4">
         <div>
@@ -192,41 +221,41 @@ function CreateFacilityForm({ onCreated }: { onCreated: (f: Facility) => void })
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-4">
-        <div className="col-span-2">
-          <label className="block text-xs font-semibold text-gray-600 mb-1.5">Facility Image</label>
-
-          <div className="flex items-center gap-2 mb-2">
-            <label className={`flex items-center gap-2 px-4 py-2 rounded-xl border text-sm font-semibold cursor-pointer transition-colors ${
-              uploading ? 'bg-gray-100 text-gray-400 border-gray-200' : 'bg-white border-[#1A3D2B] text-[#1A3D2B] hover:bg-emerald-50'
-            }`}>
-              {uploading
-                ? <><span className="inline-block w-3.5 h-3.5 border-2 border-gray-400 border-t-transparent rounded-full animate-spin" />Uploading…</>
-                : <>📷 Upload photo</>}
-              <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handleFileChange} disabled={uploading} />
-            </label>
-            {form.image_url && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={form.image_url} alt="preview" className="w-10 h-10 rounded-lg object-cover border border-gray-200" />
-            )}
-          </div>
-
-          <div className="flex items-center gap-2">
-            <input type="url" value={form.image_url} onChange={set('image_url')}
-              className="flex-1 px-3 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-[#1A3D2B]"
-              placeholder="Or paste a public image URL…" />
-            {form.image_url && (
-              <button type="button" onClick={() => setForm(f => ({ ...f, image_url: '' }))}
-                className="text-gray-400 hover:text-red-500 text-lg leading-none">×</button>
-            )}
-          </div>
+      <div className="col-span-2">
+        <label className="block text-xs font-semibold text-gray-600 mb-1.5">Facility Image</label>
+        <div className="flex items-center gap-2 mb-2">
+          <label className={`flex items-center gap-2 px-4 py-2 rounded-xl border text-sm font-semibold cursor-pointer transition-colors ${
+            uploading ? 'bg-gray-100 text-gray-400 border-gray-200' : 'bg-white border-[#1A3D2B] text-[#1A3D2B] hover:bg-emerald-50'
+          }`}>
+            {uploading
+              ? <><span className="inline-block w-3.5 h-3.5 border-2 border-gray-400 border-t-transparent rounded-full animate-spin" />Uploading…</>
+              : <>📷 Upload photo</>}
+            <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handleFileChange} disabled={uploading} />
+          </label>
+          {form.image_url && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={form.image_url} alt="preview" className="w-10 h-10 rounded-lg object-cover border border-gray-200" />
+          )}
+        </div>
+        <div className="flex items-center gap-2">
+          <input type="url" value={form.image_url} onChange={set('image_url')}
+            className="flex-1 px-3 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-[#1A3D2B]"
+            placeholder="Or paste a public image URL…" />
+          {form.image_url && (
+            <button type="button" onClick={() => setForm(f => ({ ...f, image_url: '' }))}
+              className="text-gray-400 hover:text-red-500 text-lg leading-none">×</button>
+          )}
         </div>
       </div>
+
       {error && <p className="text-sm text-red-600">{error}</p>}
-      <button type="submit" disabled={loading}
-        className="px-5 py-2.5 rounded-xl bg-[#1A3D2B] text-white font-semibold text-sm hover:bg-[#153024] transition-colors disabled:opacity-60">
-        {loading ? 'Adding…' : 'Add facility'}
-      </button>
+      <div className="flex items-center gap-3">
+        <button type="submit" disabled={loading}
+          className="px-5 py-2.5 rounded-xl bg-[#1A3D2B] text-white font-semibold text-sm hover:bg-[#153024] transition-colors disabled:opacity-60">
+          {loading ? (isEdit ? 'Saving…' : 'Adding…') : (isEdit ? 'Save changes' : 'Add facility')}
+        </button>
+        <button type="button" onClick={onCancel} className="text-sm text-gray-400 hover:text-gray-600">Cancel</button>
+      </div>
     </form>
   )
 }
@@ -300,10 +329,36 @@ export default function AdminFacilitiesClient({
   allBookings: FacilityBooking[]
 }) {
   const [facilities, setFacilities] = useState(initFacilities)
+  const [showForm, setShowForm] = useState(false)
+  const [editingFacility, setEditingFacility] = useState<Facility | null>(null)
+
+  function openAdd() { setEditingFacility(null); setShowForm(true) }
+  function openEdit(f: Facility) { setEditingFacility(f); setShowForm(true) }
+  function closeForm() { setShowForm(false); setEditingFacility(null) }
+
+  function handleSaved(saved: Facility) {
+    setFacilities(list =>
+      editingFacility
+        ? list.map(f => f.id === saved.id ? saved : f)
+        : [...list, saved]
+    )
+    closeForm()
+  }
 
   return (
     <div className="space-y-6">
-      <CreateFacilityForm onCreated={f => setFacilities(list => [...list, f])} />
+      {showForm ? (
+        <FacilityForm editingFacility={editingFacility} onSaved={handleSaved} onCancel={closeForm} />
+      ) : (
+        <div className="flex justify-end">
+          <button
+            onClick={openAdd}
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#1A3D2B] text-white font-semibold text-sm hover:bg-[#153024] transition-colors"
+          >
+            <span className="text-lg leading-none">+</span> Add facility
+          </button>
+        </div>
+      )}
 
       {pendingBookings.length > 0 && (
         <div className="bg-amber-50 border border-amber-200 rounded-2xl overflow-hidden">
@@ -356,24 +411,32 @@ export default function AdminFacilitiesClient({
 
       {facilities.length > 0 && (
         <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
-          <div className="px-5 py-4 border-b border-gray-50">
+          <div className="px-5 py-4 border-b border-gray-50 flex items-center justify-between">
             <h2 className="font-semibold text-[#1A3D2B] text-sm">Facilities ({facilities.length})</h2>
           </div>
           <div className="divide-y divide-gray-50">
             {facilities.map(f => (
               <div key={f.id} className="px-5 py-3.5 flex items-center justify-between gap-4">
-                <div>
+                <div className="min-w-0 flex-1">
                   <p className="font-medium text-sm text-gray-900">{f.name}</p>
-                  {f.description && <p className="text-xs text-gray-400">{f.description}</p>}
+                  {f.description && <p className="text-xs text-gray-400 truncate">{f.description}</p>}
                 </div>
-                {f.capacity && <span className="text-xs text-gray-400">{f.capacity} pax</span>}
-                {(f.price_per_hour != null || f.price_flat != null) && (
-                  <span className="text-xs text-[#1A3D2B] font-semibold">
-                    {f.price_per_hour != null && f.price_per_hour > 0 ? `S$${(f.price_per_hour/100).toFixed(0)}/hr` : ''}
-                    {f.price_flat != null && f.price_flat > 0 ? `${f.price_per_hour ? ' · ' : ''}S$${(f.price_flat/100).toFixed(0)} flat` : ''}
-                    {(f.price_per_hour === 0 || f.price_flat === 0) && (!f.price_per_hour && !f.price_flat) ? '' : (f.price_per_hour === 0 && f.price_flat === 0) ? 'Free' : ''}
-                  </span>
-                )}
+                <div className="flex items-center gap-3 flex-shrink-0">
+                  {f.capacity && <span className="text-xs text-gray-400">{f.capacity} pax</span>}
+                  {(f.price_per_hour != null || f.price_flat != null) && (
+                    <span className="text-xs text-[#1A3D2B] font-semibold">
+                      {f.price_per_hour != null && f.price_per_hour > 0 ? `S$${(f.price_per_hour/100).toFixed(0)}/hr` : ''}
+                      {f.price_flat != null && f.price_flat > 0 ? `${f.price_per_hour ? ' · ' : ''}S$${(f.price_flat/100).toFixed(0)} flat` : ''}
+                      {(f.price_per_hour === 0 && f.price_flat === 0) ? 'Free' : ''}
+                    </span>
+                  )}
+                  <button
+                    onClick={() => openEdit(f)}
+                    className="text-xs font-semibold text-gray-400 hover:text-[#1A3D2B] px-2.5 py-1 rounded-lg border border-gray-200 hover:border-[#1A3D2B] transition-colors"
+                  >
+                    Edit
+                  </button>
+                </div>
               </div>
             ))}
           </div>
