@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { getRamadanConfig, getAllRamadanNights, getNightSlots } from '@/lib/ramadan-store'
+import { listTenants } from '@/lib/tenant-store'
 import type { RamadanNightData } from '@/types'
 
 type SlotSummary = { total: number; available: number; sponsored: number; amount: number }
@@ -16,7 +17,7 @@ function ordinal(n: number) {
   return n + (s[(v - 20) % 10] || s[v] || s[0])
 }
 
-function NightCard({ night, slots, basePath = '/ramadan' }: { night: RamadanNightData; slots?: SlotSummary; basePath?: string }) {
+function NightCard({ night, slots, basePath = '/ramadan', mosqueParam }: { night: RamadanNightData; slots?: SlotSummary; basePath?: string; mosqueParam?: string }) {
   const pct = Math.min(100, Math.round((night.raised / night.target) * 100))
   const topSponsor = night.sponsors.find(s => s.status === 'confirmed')
   const pendingCount = night.sponsors.filter(s => s.status === 'pending').length
@@ -29,7 +30,7 @@ function NightCard({ night, slots, basePath = '/ramadan' }: { night: RamadanNigh
       : 'bg-white border-gray-200 text-gray-800'
 
   return (
-    <Link href={`${basePath}/${night.night}`}>
+    <Link href={`${basePath}/${night.night}${mosqueParam ? `?mosque=${mosqueParam}` : ''}`}>
       <div className={`rounded-2xl border p-3 h-full flex flex-col gap-1.5 hover:shadow-md transition-shadow cursor-pointer ${cardClass}`}>
         <div className="flex items-start justify-between gap-1">
           <div>
@@ -92,7 +93,7 @@ function NightCard({ night, slots, basePath = '/ramadan' }: { night: RamadanNigh
   )
 }
 
-export async function renderRamadanPage(tenantId?: string | null, basePath = '/ramadan') {
+export async function renderRamadanPage(tenantId?: string | null, basePath = '/ramadan', mosqueParam?: string) {
   const year = new Date().getFullYear()
   const [config, nights, ...allNightSlots] = await Promise.all([
     getRamadanConfig(year, tenantId),
@@ -177,13 +178,13 @@ export async function renderRamadanPage(tenantId?: string | null, basePath = '/r
           <>
             <div className="flex items-center justify-between mb-4">
               <h2 className="font-bold text-[#1A3D2B] text-sm">Select a night to sponsor</h2>
-              <Link href={`${basePath}/wall`} className="text-xs font-semibold text-[#1A3D2B] hover:underline">Donor wall →</Link>
+              <Link href={`${basePath}/wall${mosqueParam ? `?mosque=${mosqueParam}` : ''}`} className="text-xs font-semibold text-[#1A3D2B] hover:underline">Donor wall →</Link>
             </div>
 
             {/* 30-night grid */}
             <div className="grid grid-cols-3 sm:grid-cols-5 gap-2 md:gap-3">
               {nights.map(night => (
-                <NightCard key={night.night} night={night} slots={slotSummary[night.night]} basePath={basePath} />
+                <NightCard key={night.night} night={night} slots={slotSummary[night.night]} basePath={basePath} mosqueParam={mosqueParam} />
               ))}
             </div>
 
@@ -215,6 +216,64 @@ export async function renderRamadanPage(tenantId?: string | null, basePath = '/r
   )
 }
 
-export default function RamadanPage() {
-  return renderRamadanPage()
+export default async function RamadanPage({ searchParams }: { searchParams: Promise<{ mosque?: string }> }) {
+  const { mosque } = await searchParams
+
+  // If a specific mosque is selected via ?mosque=tenantId, render that mosque's board
+  if (mosque && mosque !== '__main__') {
+    return renderRamadanPage(mosque, '/ramadan', mosque)
+  }
+  if (mosque === '__main__') {
+    return renderRamadanPage(null, '/ramadan', '__main__')
+  }
+
+  // Show mosque picker if multiple tenants exist
+  const tenants = await listTenants().catch(() => [])
+  const activeTenants = tenants.filter(t => t.status === 'active' && t.modules?.includes('ramadan'))
+
+  if (activeTenants.length === 0) {
+    // No tenants — show Al-Noor's board directly
+    return renderRamadanPage()
+  }
+
+  // Show picker: Al-Noor + all active tenants with ramadan enabled
+  const mainMosqueName = process.env.NEXT_PUBLIC_MOSQUE_NAME ?? 'Our Mosque'
+
+  return (
+    <main className="min-h-screen bg-[#F0F4F3]">
+      <div className="bg-[#1A3D2B] px-4 py-8 text-center">
+        <div className="flex items-center justify-center gap-2 mb-3">
+          <svg className="w-7 h-7 text-[#C9A84C]" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 3a9 9 0 100 18A9 9 0 0012 3zm0 2a7 7 0 010 14 7 7 0 010-14zm3.5 1.5a5.5 5.5 0 00-5.5 5.5 5.5 5.5 0 005.5 5.5 5.5 5.5 0 001-.09A5.5 5.5 0 0112 20.5 5.5 5.5 0 016.5 15 5.5 5.5 0 0112 9.5a5.5 5.5 0 011-.09 5.5 5.5 0 002.5.09z"/>
+          </svg>
+          <p className="text-[#C9A84C] font-semibold text-sm tracking-wide">Ramadan Giving Board</p>
+        </div>
+        <h1 className="text-2xl md:text-3xl font-bold text-white">Select a Mosque</h1>
+        <p className="text-white/60 text-sm mt-1">Choose a mosque to view their Ramadan board</p>
+      </div>
+
+      <div className="max-w-lg mx-auto px-4 py-8 space-y-3">
+        {/* Al-Noor (main env mosque) */}
+        <Link href="/ramadan?mosque=__main__"
+          className="flex items-center justify-between bg-white rounded-2xl border border-gray-100 shadow-sm px-5 py-4 hover:border-[#1A3D2B]/30 hover:shadow-md transition-all">
+          <div>
+            <p className="font-bold text-[#1A3D2B]">{mainMosqueName}</p>
+            <p className="text-xs text-gray-400 mt-0.5">View Ramadan board →</p>
+          </div>
+          <span className="text-[#C9A84C] text-xl">☽</span>
+        </Link>
+
+        {activeTenants.map(t => (
+          <Link key={t.id} href={`/ramadan?mosque=${t.id}`}
+            className="flex items-center justify-between bg-white rounded-2xl border border-gray-100 shadow-sm px-5 py-4 hover:border-[#1A3D2B]/30 hover:shadow-md transition-all">
+            <div>
+              <p className="font-bold text-[#1A3D2B]">{t.name}</p>
+              <p className="text-xs text-gray-400 mt-0.5">View Ramadan board →</p>
+            </div>
+            <span className="text-[#C9A84C] text-xl">☽</span>
+          </Link>
+        ))}
+      </div>
+    </main>
+  )
 }
