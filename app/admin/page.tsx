@@ -1,4 +1,4 @@
-import { db, dbFor } from '@/lib/db'
+import { dbFor } from '@/lib/db'
 import { DONATION_CATEGORIES } from '@/types'
 import AdminOrderVerify from '@/components/admin/AdminOrderVerify'
 import AdminDonationVerify from '@/components/admin/AdminDonationVerify'

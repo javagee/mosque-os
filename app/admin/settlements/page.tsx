@@ -1,4 +1,4 @@
-import { db } from '@/lib/db'
+import { dbFor } from '@/lib/db'
 import AdminSidebarLayout from '@/components/admin/AdminSidebarLayout'
 import SettlementMerchant from '@/components/admin/SettlementMerchant'
 import type { Coupon } from '@/types'
@@ -23,9 +23,9 @@ function groupByMerchant(coupons: Coupon[]) {
 }
 
 export default async function SettlementsPage() {
-  const redeemedCoupons = await db.getRedeemedCoupons()
   const tenantId = await getAdminTenantId()
   const mosqueName = await getMosqueName(tenantId)
+  const redeemedCoupons = await dbFor(tenantId).getRedeemedCoupons()
   const byMerchant = groupByMerchant(redeemedCoupons)
 
 

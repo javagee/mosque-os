@@ -1,4 +1,4 @@
-import { db } from '@/lib/db'
+import { dbFor } from '@/lib/db'
 import AdminSidebarLayout from '@/components/admin/AdminSidebarLayout'
 import AdminOrderVerify from '@/components/admin/AdminOrderVerify'
 import AdminDonationVerify from '@/components/admin/AdminDonationVerify'
@@ -102,17 +102,18 @@ export default async function FinancePage() {
   const tenantId = await getAdminTenantId()
   const mosqueName = await getMosqueName(tenantId)
 
+  const scopedDb = dbFor(tenantId)
   const [orders, campaigns, donors, redeemedCoupons, pendingOrders, pendingDonations] = await Promise.all([
-    getAllOrders(),
-    db.getAllCampaigns(),
-    db.getDonors(),
-    db.getRedeemedCoupons(),
-    getPendingOrders(),
-    getPendingDonations(),
+    getAllOrders(tenantId),
+    scopedDb.getAllCampaigns(),
+    scopedDb.getDonors(),
+    scopedDb.getRedeemedCoupons(),
+    getPendingOrders(tenantId),
+    getPendingDonations(tenantId),
   ])
 
   const verifiedOrders = orders.filter(o => o.status === 'verified')
-  const couponCounts = await db.getCouponCountsByCampaign(campaigns.map(c => c.id))
+  const couponCounts = await scopedDb.getCouponCountsByCampaign(campaigns.map(c => c.id))
 
   // ── KPI calculations ─────────────────────────────────────────────────────────
   const directDonations = donors.reduce((s, d) => s + d.amount, 0)
