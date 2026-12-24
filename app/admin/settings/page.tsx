@@ -1,20 +1,22 @@
-import { getAdminNotificationEmail, getEnableZakat, getTransactionCount, getAnnualAllocation, getMosqueProfile } from '@/lib/settings-store'
+import { getAdminNotificationEmail, getEnableZakat, getTransactionCount, getAnnualAllocation, getMosqueProfile, getSetting } from '@/lib/settings-store'
 import AdminSidebarLayout from '@/components/admin/AdminSidebarLayout'
 import AdminSettingsForm from './AdminSettingsForm'
+import TwoFactorSetup from './TwoFactorSetup'
 import { getAdminTenantId, getMosqueName } from '@/lib/tenant-scope'
 
 export const dynamic = 'force-dynamic'
 
 export default async function AdminSettingsPage() {
   const year = new Date().getFullYear()
-  const [notificationEmail, enableZakat, transactionCount, annualAllocation, mosqueProfile] = await Promise.all([
+  const tenantId = await getAdminTenantId()
+  const [notificationEmail, enableZakat, transactionCount, annualAllocation, mosqueProfile, totpEnabled] = await Promise.all([
     getAdminNotificationEmail(),
     getEnableZakat(),
     getTransactionCount(year),
     getAnnualAllocation(),
     getMosqueProfile(),
+    getSetting('totp_enabled', tenantId),
   ])
-  const tenantId = await getAdminTenantId()
   const mosqueName = await getMosqueName(tenantId)
 
   return (
@@ -34,6 +36,16 @@ export default async function AdminSettingsPage() {
           </div>
           <div className="px-6 py-6">
             <AdminSettingsForm initialEmail={notificationEmail ?? ''} initialEnableZakat={enableZakat} transactionCount={transactionCount} annualAllocation={annualAllocation} year={year} mosqueProfile={mosqueProfile} />
+          </div>
+        </div>
+
+        <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden max-w-2xl">
+          <div className="px-6 py-5 border-b border-gray-100">
+            <h2 className="font-semibold text-gray-800">Two-Factor Authentication</h2>
+            <p className="text-sm text-gray-400 mt-1">Protect your admin login with Google Authenticator.</p>
+          </div>
+          <div className="px-6 py-6">
+            <TwoFactorSetup enabled={totpEnabled === 'true'} />
           </div>
         </div>
 

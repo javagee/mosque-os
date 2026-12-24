@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { checkRateLimit, clearRateLimit } from '@/lib/rate-limit'
 import { findTenantByCredentials } from '@/lib/tenant-store'
+import { getSetting } from '@/lib/settings-store'
 
 const COOKIE = 'admin_auth'
+const PENDING = 'admin_2fa_pending'
 const MAX_AGE = 60 * 60 * 8 // 8 hours
 
 export async function POST(req: NextRequest) {
@@ -42,8 +44,25 @@ export async function POST(req: NextRequest) {
   await clearRateLimit(rlKey)
 
   const role = isSuperAdmin ? 'superadmin' : 'authenticated'
-  const res = NextResponse.json({ success: true, role })
+
+  // Check if 2FA is enabled for this admin
+  const totpEnabled = await getSetting('totp_enabled', tenantId)
+  if (totpEnabled === 'true') {
+    // Issue a short-lived pending cookie; frontend will prompt for TOTP code
+    const payload = Buffer.from(JSON.stringify({ role, tenantId, issuedAt: Date.now() })).toString('base64')
+    const res = NextResponse.json({ success: true, requires_2fa: true })
+    res.cookies.set(PENDING, payload, {
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: process.env.NODE_ENV === 'production',
+      maxAge: 10 * 60, // 10 minutes to enter TOTP
+      path: '/',
+    })
+    return res
+  }
+
   const cookieOpts = { httpOnly: true, sameSite: 'lax' as const, secure: process.env.NODE_ENV === 'production', maxAge: MAX_AGE, path: '/' }
+  const res = NextResponse.json({ success: true, role })
   res.cookies.set(COOKIE, role, cookieOpts)
   if (tenantId) {
     res.cookies.set('admin_tenant_id', tenantId, cookieOpts)
