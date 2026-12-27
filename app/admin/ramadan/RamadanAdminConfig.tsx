@@ -1,8 +1,10 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import type { RamadanConfig, RamadanNightData, RamadanSlot, AuditEvent } from '@/types'
+
+const DENOM_KEY = 'ramadan_admin_denominations'
 
 function sgd(cents: number) {
   return new Intl.NumberFormat('en-SG', { style: 'currency', currency: 'SGD', minimumFractionDigits: 0 }).format(cents / 100)
@@ -35,7 +37,16 @@ export default function RamadanAdminConfig({
   const [confirmingNight, setConfirmingNight] = useState<string | null>(null)
   const [slotNight, setSlotNight] = useState('1')
   const [slotNightTo, setSlotNightTo] = useState('1')
-  const [slotDenominations, setSlotDenominations] = useState<{ amount: string; qty: string }[]>([{ amount: '400', qty: '25' }])
+  const [slotDenominations, setSlotDenominations] = useState<{ amount: string; qty: string }[]>(() => {
+    try {
+      const saved = sessionStorage.getItem(DENOM_KEY)
+      if (saved) return JSON.parse(saved)
+    } catch { /* ignore */ }
+    return [{ amount: '400', qty: '25' }]
+  })
+  useEffect(() => {
+    try { sessionStorage.setItem(DENOM_KEY, JSON.stringify(slotDenominations)) } catch { /* ignore */ }
+  }, [slotDenominations])
   const [slotApplyAll, setSlotApplyAll] = useState(false)
   const [slotMealType, setSlotMealType] = useState<'IFTAR' | 'SAHUR' | 'GENERAL'>('IFTAR')
   const [slotDate, setSlotDate] = useState('')

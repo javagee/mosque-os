@@ -1,8 +1,10 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import type { RamadanSlot } from '@/types'
+
+const HOLD_KEY = 'ramadan_hold'
 
 function sgd(cents: number) {
   return new Intl.NumberFormat('en-SG', { style: 'currency', currency: 'SGD', minimumFractionDigits: 0 }).format(cents / 100)
@@ -58,6 +60,24 @@ export default function SlotGrid({ slots, night, mosqueId }: { slots: RamadanSlo
   const [error, setError] = useState('')
   const [countdown, setCountdown] = useState(0)
   const [orderRef, setOrderRef] = useState('')
+
+  // Restore hold from localStorage on mount (page refresh during 15-min hold)
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(HOLD_KEY)
+      if (!saved) return
+      const { slotId, holdToken: token, expiresAt } = JSON.parse(saved) as { slotId: string; holdToken: string; expiresAt: number }
+      if (expiresAt <= Math.floor(Date.now() / 1000)) { localStorage.removeItem(HOLD_KEY); return }
+      const slot = slots.find(s => s.id === slotId)
+      if (!slot) { localStorage.removeItem(HOLD_KEY); return }
+      setSelected(slot)
+      setHoldToken(token)
+      setHoldExpiry(expiresAt)
+      startCountdown(expiresAt)
+      setStep('form')
+    } catch { localStorage.removeItem(HOLD_KEY) }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   const mealTypes = [...new Set(slots.map(s => s.meal_type))] as RamadanSlot['meal_type'][]
   const [activeMeal, setActiveMeal] = useState<RamadanSlot['meal_type'] | 'ALL'>('ALL')
 
@@ -92,6 +112,7 @@ export default function SlotGrid({ slots, night, mosqueId }: { slots: RamadanSlo
       setHoldToken(data.hold_token)
       setHoldExpiry(data.expires_at)
       startCountdown(data.expires_at)
+      try { localStorage.setItem(HOLD_KEY, JSON.stringify({ slotId: slot.id, holdToken: data.hold_token, expiresAt: data.expires_at })) } catch { /* storage unavailable */ }
       setStep('form')
     } catch {
       setError('Failed to reserve slot. Please try again.')
@@ -120,6 +141,7 @@ export default function SlotGrid({ slots, night, mosqueId }: { slots: RamadanSlo
         return
       }
       const data = await res.json()
+      try { localStorage.removeItem(HOLD_KEY) } catch { /* ignore */ }
       setOrderRef(data.order_reference)
       setStep('paying')
       // Brief paying step shows status link, then auto-navigate
@@ -166,7 +188,7 @@ export default function SlotGrid({ slots, night, mosqueId }: { slots: RamadanSlo
     return (
       <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
         <div className="flex items-center gap-3 mb-4">
-          <button onClick={() => { setStep('grid'); setSelected(null) }} className="text-gray-400 hover:text-gray-600 text-lg">←</button>
+          <button onClick={() => { setStep('grid'); setSelected(null); try { localStorage.removeItem(HOLD_KEY) } catch { /* ignore */ } }} className="text-gray-400 hover:text-gray-600 text-lg">←</button>
           <div>
             <p className="text-xs text-gray-400">Reserved for</p>
             <p className="font-bold text-[#1A3D2B] tabular-nums">
