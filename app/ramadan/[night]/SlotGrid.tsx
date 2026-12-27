@@ -291,6 +291,7 @@ export default function SlotGrid({ slots, night, mosqueId }: { slots: RamadanSlo
         <span className="text-[10px] text-gray-400 flex items-center gap-1"><span className="inline-block w-3 h-3 rounded bg-white border border-gray-200" />Iftar</span>
         <span className="text-[10px] text-gray-400 flex items-center gap-1"><span className="inline-block w-3 h-3 rounded bg-blue-50 border border-blue-300" />Sahur</span>
         <span className="text-[10px] text-gray-400 flex items-center gap-1"><span className="inline-block w-3 h-3 rounded bg-amber-100 border border-amber-300" />Reserved (15 min)</span>
+        <span className="text-[10px] text-gray-400 flex items-center gap-1"><span className="inline-block w-3 h-3 rounded bg-orange-200 border border-orange-400" />Pending Verification</span>
         <span className="text-[10px] text-gray-400 flex items-center gap-1"><span className="inline-block w-3 h-3 rounded bg-[#1A3D2B]" />Sponsored</span>
       </div>
       <p className="text-xs text-gray-400 mt-1.5">Select an available slot to sponsor. Each slot is held for 15 minutes while you complete payment.</p>

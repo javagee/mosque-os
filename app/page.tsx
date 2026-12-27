@@ -116,13 +116,13 @@ export default async function HomePage() {
       </section>
 
       {/* Footer */}
-      <footer className="bg-[#111C16] py-10 px-6">
+      <footer className="bg-[#111C16] py-10 px-6 overflow-hidden">
         <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-6">
-          <div>
+          <div className="text-center sm:text-left">
             <p className="font-bold text-white">Imara</p>
             <p className="text-xs text-green-400/50 mt-0.5">{mosqueName}</p>
           </div>
-          <div className="flex gap-6 text-sm text-green-400/40">
+          <div className="flex flex-wrap justify-center gap-x-5 gap-y-2 text-sm text-green-400/60">
             <Link href="/donate" className="hover:text-green-300 transition-colors">Donate</Link>
             <Link href="/campaigns" className="hover:text-green-300 transition-colors">Campaigns</Link>
             <Link href="/ramadan" className="hover:text-green-300 transition-colors">Ramadan</Link>
@@ -130,7 +130,7 @@ export default async function HomePage() {
             <Link href="/display" className="hover:text-green-300 transition-colors">Prayer Times</Link>
             <Link href="/admin/login" className="hover:text-green-300 transition-colors">Admin</Link>
           </div>
-          <p className="text-xs text-green-400/30">PayNow · Zero fees · Built with Imara</p>
+          <p className="text-xs text-green-400/30 text-center">PayNow · Zero fees · Built with Imara</p>
         </div>
       </footer>
 

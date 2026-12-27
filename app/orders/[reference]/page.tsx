@@ -11,9 +11,9 @@ function sgd(cents: number) {
 }
 
 const STATUS_STEPS = [
-  { key: 'pending_payment',      label: 'Payment initiated',           desc: 'Buyer transferred via PayNow' },
-  { key: 'pending_verification', label: 'Awaiting bank verification',  desc: 'Mosque team checking bank statement' },
-  { key: 'verified',             label: 'Verified — e-coupon sent',    desc: 'E-coupon emailed to buyer' },
+  { key: 'pending_payment',      label: 'Payment submitted',                  desc: 'Donor has submitted payment details' },
+  { key: 'pending_verification', label: 'Awaiting mosque verification',        desc: 'Authorised mosque officer checking bank statement' },
+  { key: 'verified',             label: 'Sponsorship confirmed',              desc: 'Sponsorship confirmed and receipt emailed' },
 ]
 
 export default async function OrderStatusPage({

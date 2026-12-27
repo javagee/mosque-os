@@ -153,7 +153,7 @@ function TenantDrawer({
             </div>
             <div>
               <label className="text-xs font-semibold text-gray-600 mb-1 block">Website</label>
-              <input type="url" value={website} onChange={e => setWebsite(e.target.value)} placeholder="https://masjidhkhalid.sg"
+              <input type="url" value={website} onChange={e => setWebsite(e.target.value)} placeholder="https://your-mosque-website.sg"
                 className="w-full px-3 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#1A3D2B]/20" />
             </div>
           </section>
