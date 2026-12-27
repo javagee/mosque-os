@@ -272,18 +272,18 @@ export default function MosquesClient({ mosques, ramadanYear }: { mosques: Mosqu
               return (
                 <g key={d} style={{ pointerEvents: 'none' }}>
                   <text
-                    x={pos.x} y={pos.y - 9}
-                    textAnchor="middle"
+                    x={pos.x} y={pos.y - 12}
+                    textAnchor="middle" dominantBaseline="auto"
                     fill={isSelected ? 'white' : '#1A3D2B'}
-                    fontSize="13" fontWeight="800"
+                    fontSize="20" fontWeight="800"
                   >
                     {d.toUpperCase()}
                   </text>
                   <text
-                    x={pos.x} y={pos.y + 7}
-                    textAnchor="middle"
+                    x={pos.x} y={pos.y + 12}
+                    textAnchor="middle" dominantBaseline="auto"
                     fill={isSelected ? 'rgba(255,255,255,0.8)' : '#4A7A5A'}
-                    fontSize="10"
+                    fontSize="14"
                   >
                     {districtCounts[d]} mosques
                   </text>
