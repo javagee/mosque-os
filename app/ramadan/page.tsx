@@ -1,6 +1,8 @@
 import Link from 'next/link'
+import { redirect } from 'next/navigation'
 import { getRamadanConfig, getAllRamadanNights, getNightSlots } from '@/lib/ramadan-store'
 import { listTenants } from '@/lib/tenant-store'
+import { getAdminTenantId } from '@/lib/tenant-scope'
 import type { RamadanNightData } from '@/types'
 
 type SlotSummary = { total: number; available: number; sponsored: number; amount: number }
@@ -225,6 +227,12 @@ export default async function RamadanPage({ searchParams }: { searchParams: Prom
   }
   if (mosque === '__main__') {
     return renderRamadanPage(null, '/ramadan', '__main__')
+  }
+
+  // Logged-in admin: skip the selector and show their own mosque's board
+  const adminTenantId = await getAdminTenantId()
+  if (adminTenantId) {
+    redirect(`/ramadan?mosque=${adminTenantId}`)
   }
 
   // Show mosque picker if multiple tenants exist

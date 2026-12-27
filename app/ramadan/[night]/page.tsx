@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { getRamadanConfig, getRamadanNight, getNightSlots } from '@/lib/ramadan-store'
+import { getMosqueName } from '@/lib/tenant-scope'
 import SlotGrid from './SlotGrid'
 
 export const dynamic = 'force-dynamic'
@@ -28,7 +29,7 @@ export default async function NightPage({ params, searchParams }: { params: Prom
     getNightSlots(year, nightNum, tenantId),
   ])
 
-  const mosqueName = process.env.NEXT_PUBLIC_MOSQUE_NAME ?? 'Our Mosque'
+  const mosqueName = await getMosqueName(tenantId)
   // Sum SPONSORED slot amounts + any legacy open-amount raised
   const slotRaised = slots.filter(s => s.status === 'SPONSORED').reduce((sum, s) => sum + s.amount, 0)
   const effectiveRaised = slotRaised + (slots.length > 0 ? 0 : night.raised)

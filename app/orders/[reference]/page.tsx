@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import { getOrder } from '@/lib/order-store'
+import { getMosqueName } from '@/lib/tenant-scope'
 import Nav from '@/components/layout/Nav'
 import StatusRefresh from './StatusRefresh'
 
@@ -25,7 +26,7 @@ export default async function OrderStatusPage({
   const order = await getOrder(reference)
   if (!order) notFound()
 
-  const mosqueName = process.env.NEXT_PUBLIC_MOSQUE_NAME ?? 'Our Mosque'
+  const mosqueName = await getMosqueName(order.mosque_id ?? null)
 
   const currentStep = STATUS_STEPS.findIndex(s => s.key === order.status)
 

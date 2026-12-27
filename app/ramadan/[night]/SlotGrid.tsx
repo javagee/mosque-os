@@ -14,6 +14,7 @@ function SlotButton({ slot, loading, onSelect }: { slot: RamadanSlot; loading: b
   const isAvail = slot.status === 'AVAILABLE'
   const isHeld = slot.status === 'HELD'
   const isFull = slot.status === 'SPONSORED'
+  const isPending = slot.status === 'CLAIMED_PENDING'
   const isSahur = slot.meal_type === 'SAHUR'
   return (
     <button
@@ -21,6 +22,8 @@ function SlotButton({ slot, loading, onSelect }: { slot: RamadanSlot; loading: b
       onClick={() => isAvail ? onSelect(slot) : undefined}
       title={isFull && slot.donor_name && !slot.donor_anonymous
         ? slot.donor_name
+        : isPending
+        ? 'Payment submitted — awaiting mosque verification'
         : isHeld
         ? (() => {
             if (!slot.hold_expires_at) return 'Reserved by another donor — will release shortly'
@@ -30,13 +33,14 @@ function SlotButton({ slot, loading, onSelect }: { slot: RamadanSlot; loading: b
         : undefined}
       className={`aspect-square rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-all border
         ${isFull ? 'bg-[#1A3D2B] border-[#1A3D2B] text-white' : ''}
+        ${isPending ? 'bg-orange-200 border-orange-400 text-orange-700' : ''}
         ${isHeld ? 'bg-amber-100 border-amber-300 text-amber-700' : ''}
         ${isAvail && isSahur ? 'bg-blue-50 border-blue-300 text-blue-700 hover:border-blue-500 hover:bg-blue-100 cursor-pointer' : ''}
         ${isAvail && !isSahur ? 'bg-white border-gray-200 text-[#1A3D2B] hover:border-[#1A3D2B] hover:bg-emerald-50 cursor-pointer' : ''}
       `}
     >
       <span className="text-[9px]">{sgd(slot.amount)}</span>
-      <span>{isFull ? '✓' : isHeld ? '⏱' : '+'}</span>
+      <span>{isFull ? '✓' : isPending ? '◎' : isHeld ? '⏱' : '+'}</span>
     </button>
   )
 }
@@ -131,6 +135,7 @@ export default function SlotGrid({ slots, night, mosqueId }: { slots: RamadanSlo
   const available = visibleSlots.filter(s => s.status === 'AVAILABLE').length
   const sponsored = visibleSlots.filter(s => s.status === 'SPONSORED').length
   const held = visibleSlots.filter(s => s.status === 'HELD').length
+  const pending = visibleSlots.filter(s => s.status === 'CLAIMED_PENDING').length
 
   if (!slots.length) return null
 
@@ -234,7 +239,7 @@ export default function SlotGrid({ slots, night, mosqueId }: { slots: RamadanSlo
         <div>
           <h3 className="font-bold text-[#1A3D2B] text-sm">Sponsorship Slots</h3>
           <p className="text-xs text-gray-400 mt-0.5">
-            {available} available · {sponsored} sponsored{held > 0 ? ` · ${held} reserved` : ''}
+            {available} available · {sponsored} sponsored{pending > 0 ? ` · ${pending} pending` : ''}{held > 0 ? ` · ${held} reserved` : ''}
           </p>
         </div>
         <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${available > 0 ? 'bg-emerald-100 text-emerald-700' : 'bg-gray-100 text-gray-500'}`}>
