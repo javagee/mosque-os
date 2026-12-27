@@ -24,6 +24,8 @@ export async function POST(
 
   const updated = { ...order, status: 'pending_verification' as const, paid_at: new Date().toISOString() }
   await saveOrder(updated)
+  // Also index in tenant namespace so the mosque admin's pending queue can find it
+  if (order.mosque_id) await saveOrder(updated, order.mosque_id)
 
   const BREVO_API_KEY = process.env.BREVO_API_KEY
   const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'https://mosque-os-ai.vercel.app'

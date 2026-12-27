@@ -72,6 +72,8 @@ export async function POST(
   // Save verified status + tokens to order so resend endpoint can find them
   const updated = { ...order, status: 'verified' as const, verified_at: new Date().toISOString(), coupon_tokens: tokens }
   await saveOrder(updated)
+  // Remove from tenant-scoped pending queue too (mirrors the dual-write in confirm)
+  if (order.mosque_id) await saveOrder(updated, order.mosque_id)
 
   // SYS-005: for basket orders, increment sold count for each campaign item
   if (order.campaign_id === 'basket' && order.basket_items?.length) {
