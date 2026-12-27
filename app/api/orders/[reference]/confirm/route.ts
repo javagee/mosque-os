@@ -33,7 +33,7 @@ export async function POST(
   const adminEmail = await getAdminNotificationEmail()
 
   if (BREVO_API_KEY && !BREVO_API_KEY.includes('REPLACE_ME') && BREVO_API_KEY.length > 10) {
-    const sender = { name: mosqueName, email: process.env.BREVO_FROM_EMAIL ?? 'saraghazsk@gmail.com' }
+    const sender = { name: mosqueName, email: process.env.BREVO_FROM_EMAIL ?? 'imara-admin@caliphbumi.com' }
 
     // Notify admin to verify the payment in the bank
     if (adminEmail) {
@@ -87,28 +87,28 @@ export async function POST(
         body: JSON.stringify({
           sender,
           to: [{ email: order.buyer_email }],
-          subject: `Payment received — ${order.campaign_name} (${order.reference})`,
+          subject: `Payment submission received — ${order.campaign_name} (${order.reference})`,
           htmlContent: `
 <div style="font-family:sans-serif;max-width:500px;margin:0 auto;padding:24px;">
   <div style="background:#1A3D2B;border-radius:16px;padding:24px;text-align:center;margin-bottom:24px;">
     <p style="color:#C9A84C;font-size:20px;font-weight:bold;margin:0 0 8px;">Imara · ${mosqueName}</p>
     <h1 style="color:white;margin:0;font-size:26px;">JazakAllah Khayran</h1>
-    <p style="color:rgba(255,255,255,0.7);margin:8px 0 0;font-size:14px;">We've received your payment</p>
+    <p style="color:rgba(255,255,255,0.7);margin:8px 0 0;font-size:14px;">Payment submission received</p>
   </div>
 
   <p style="color:#333;font-size:15px;">Assalamu Alaikum ${order.buyer_name},</p>
   <p style="color:#555;font-size:14px;line-height:1.6;">
     ${order.campaign_id === 'ramadan-slot'
-      ? `Thank you for sponsoring <strong>${order.campaign_name}</strong>. Your PayNow payment of <strong>${formatCurrency(order.total, order.currency)}</strong> has been received and is being verified by the mosque team.`
-      : `Thank you for purchasing <strong>${order.quantity} × ${order.campaign_name}</strong> (${formatCurrency(order.unit_price, order.currency)} each). Your PayNow payment of <strong>${formatCurrency(order.total, order.currency)}</strong> has been received and is being verified by the mosque team.`}
+      ? `Thank you for sponsoring <strong>${order.campaign_name}</strong>. Your PayNow payment submission of <strong>${formatCurrency(order.total, order.currency)}</strong> is pending verification by the mosque team.`
+      : `Thank you for purchasing <strong>${order.quantity} × ${order.campaign_name}</strong> (${formatCurrency(order.unit_price, order.currency)} each). Your PayNow payment submission of <strong>${formatCurrency(order.total, order.currency)}</strong> is pending verification by the mosque team.`}
   </p>
 
   <div style="margin:20px 0;padding:16px;background:#FFF8EC;border-radius:12px;border-left:3px solid #C9A84C;">
     <p style="margin:0;font-size:14px;color:#666;line-height:1.8;">
       Order reference: <strong style="color:#1A3D2B;">${order.reference}</strong><br/>
       ${order.campaign_id === 'ramadan-slot'
-        ? 'Once verified (usually within a few hours), your sponsorship confirmation and receipt will be emailed to you automatically.'
-        : 'Once verified (usually within a few hours), your e-coupon will be sent to this email automatically.'}<br/>
+        ? 'Once the mosque verifies your payment, your sponsorship confirmation and receipt will be emailed to you.'
+        : 'Once the mosque verifies your payment, your e-coupon will be sent to this email.'}<br/>
       Questions? Reply to this email.
     </p>
   </div>

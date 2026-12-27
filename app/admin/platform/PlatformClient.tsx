@@ -219,10 +219,6 @@ function TenantDrawer({
                     {showPass ? 'Hide' : 'Show'}
                   </button>
                 </div>
-                <button type="button" onClick={() => copyToClipboard(adminPass, setCopied, 'pass')}
-                  className="px-3 py-2.5 rounded-xl border border-gray-200 text-xs text-gray-500 hover:border-[#1A3D2B] transition-colors">
-                  {copied === 'pass' ? '✓' : 'Copy'}
-                </button>
               </div>
             </div>
             {isEdit && (
@@ -266,7 +262,6 @@ function CredentialsPill({ tenant }: { tenant: Tenant }) {
           </div>
           <div className="flex items-center justify-between">
             <span className="text-xs text-gray-500">Password: <span className="font-mono text-gray-700">{'•'.repeat(tenant.admin_password.length)}</span></span>
-            <button onClick={() => copyToClipboard(tenant.admin_password, setCopied, 'p')} className="text-[10px] text-gray-400 hover:text-[#1A3D2B]">{copied === 'p' ? '✓ Copied' : 'Copy'}</button>
           </div>
         </div>
       )}

@@ -2,8 +2,8 @@ import { NextResponse } from 'next/server'
 import { getPrayerTimes } from '@/lib/prayer-times'
 
 export async function GET() {
-  const lat = parseFloat(process.env.NEXT_PUBLIC_MOSQUE_LAT ?? '51.5074')
-  const lng = parseFloat(process.env.NEXT_PUBLIC_MOSQUE_LNG ?? '-0.1278')
+  const lat = parseFloat(process.env.NEXT_PUBLIC_MOSQUE_LAT ?? '1.3521')
+  const lng = parseFloat(process.env.NEXT_PUBLIC_MOSQUE_LNG ?? '103.8198')
 
   try {
     const times = await getPrayerTimes(lat, lng)

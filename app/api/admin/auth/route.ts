@@ -37,6 +37,18 @@ export async function POST(req: NextRequest) {
           { status: 401 }
         )
       }
+      if (tenant.status === 'suspended') {
+        return NextResponse.json(
+          { error: 'This account has been suspended. Contact IMARA support.' },
+          { status: 403 }
+        )
+      }
+      if (tenant.status === 'pending') {
+        return NextResponse.json(
+          { error: 'Your mosque account is pending approval. Contact IMARA to activate.' },
+          { status: 403 }
+        )
+      }
       tenantId = tenant.id
     }
   }

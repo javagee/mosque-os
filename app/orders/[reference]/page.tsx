@@ -88,12 +88,12 @@ export default async function OrderStatusPage({
                     <p className={`text-xs mt-0.5 ${isFuture ? 'text-gray-300' : 'text-gray-400'}`}>{step.desc}</p>
                     {step.key === 'pending_payment' && order.paid_at && (
                       <p className="text-xs text-gray-400 mt-0.5">
-                        {new Date(order.paid_at).toLocaleString('en-SG', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                        {new Date(order.paid_at).toLocaleString('en-SG', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Singapore' })}
                       </p>
                     )}
                     {step.key === 'verified' && order.verified_at && (
                       <p className="text-xs text-gray-400 mt-0.5">
-                        {new Date(order.verified_at).toLocaleString('en-SG', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                        {new Date(order.verified_at).toLocaleString('en-SG', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Singapore' })}
                       </p>
                     )}
                   </div>

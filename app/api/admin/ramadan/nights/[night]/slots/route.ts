@@ -63,11 +63,20 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ nig
 
   const year = new Date().getFullYear()
   const tenantId = await getAdminTenantId()
+
+  // Idempotency: count existing slots with same denomination to prevent duplicates on retry
+  const existing = await getNightSlots(year, nightNum, tenantId)
+  const alreadyExists = existing.filter(s => s.amount === amount_cents && s.meal_type === meal_type).length
+  const toCreate = Math.max(0, quantity - alreadyExists)
+  if (toCreate === 0) {
+    return NextResponse.json({ created: 0, slots: [], skipped: alreadyExists })
+  }
+
   const bookingCutoff = computeBookingCutoff(meal_type, meal_civil_date)
   const now = new Date().toISOString()
 
   const created: RamadanSlot[] = []
-  for (let i = 0; i < quantity; i++) {
+  for (let i = 0; i < toCreate; i++) {
     const slot: RamadanSlot = {
       id: generateSlotId(),
       night: nightNum,

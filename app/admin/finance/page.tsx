@@ -7,6 +7,7 @@ import { getPendingDonations } from '@/lib/donation-store'
 import type { Order, Coupon, Donor } from '@/types'
 import { WeeklyChart, ChannelDonut, CouponStatus, SettlementPipeline } from './FinanceCharts'
 import { getAdminTenantId, getMosqueName } from '@/lib/tenant-scope'
+import { getTenant } from '@/lib/tenant-store'
 
 export const dynamic = 'force-dynamic'
 
@@ -101,6 +102,8 @@ function buildRecentActivity(orders: Order[], donors: Donor[]): RecentActivity[]
 export default async function FinancePage() {
   const tenantId = await getAdminTenantId()
   const mosqueName = await getMosqueName(tenantId)
+  const tenant = tenantId ? await getTenant(tenantId) : null
+  const hasCouponsModule = !tenant || tenant.modules.includes('finance')
 
   const scopedDb = dbFor(tenantId)
   const [orders, campaigns, donors, redeemedCoupons, pendingOrders, pendingDonations] = await Promise.all([
@@ -171,15 +174,15 @@ export default async function FinancePage() {
           </span>
         </div>
 
-        {/* Pending coupon order verifications */}
+        {/* Pending order verifications (coupons + Ramadan sponsorships) */}
         {pendingOrders.length > 0 && (
           <div className="bg-amber-50 border border-amber-200 rounded-2xl overflow-hidden">
             <div className="px-5 py-4 border-b border-amber-200 flex items-center gap-3">
               <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
               <h2 className="font-semibold text-amber-800">
-                {pendingOrders.length} coupon payment{pendingOrders.length > 1 ? 's' : ''} awaiting verification
+                {pendingOrders.length} payment{pendingOrders.length > 1 ? 's' : ''} awaiting verification
               </h2>
-              <span className="text-xs text-amber-600 ml-auto">Check mosque bank · verify to release e-coupon</span>
+              <span className="text-xs text-amber-600 ml-auto">Check mosque bank · verify to release</span>
             </div>
             <div className="divide-y divide-amber-100">
               {pendingOrders.map(order => (
@@ -239,8 +242,8 @@ export default async function FinancePage() {
           </div>
         </div>
 
-        {/* Coupon status + settlement pipeline */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        {/* Coupon status + settlement pipeline — hidden when coupon module inactive */}
+        {hasCouponsModule && <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <div className="bg-white rounded-2xl border border-gray-100 p-5">
             <div className="flex items-center gap-2 mb-4">
               <span className="text-lg">🎫</span>
@@ -256,13 +259,13 @@ export default async function FinancePage() {
             </div>
             <SettlementPipeline collected={collected} settled={settled} pending={pending} />
           </div>
-        </div>
+        </div>}
 
         {/* Campaign table + Recent activity */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
 
-          {/* Campaign table */}
-          <div className="lg:col-span-2 bg-white rounded-2xl border border-gray-100 overflow-hidden">
+          {/* Campaign table — hidden when coupon module inactive */}
+          {hasCouponsModule && <div className="lg:col-span-2 bg-white rounded-2xl border border-gray-100 overflow-hidden">
             <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
               <h2 className="font-700 text-gray-800">Merchant Coupon Campaigns</h2>
               <a href="/admin/campaigns" className="text-xs text-[#1A3D2B] font-600 hover:underline">
@@ -304,7 +307,7 @@ export default async function FinancePage() {
                 </tbody>
               </table>
             </div>
-          </div>
+          </div>}
 
           {/* Recent activity feed */}
           <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
