@@ -29,6 +29,7 @@ export default function AdminWaqfPage() {
   const [assets, setAssets] = useState<AssetWithMeta[]>([])
   const [txsByAsset, setTxsByAsset] = useState<Record<string, WaqfTransaction[]>>({})
   const [mosqueName, setMosqueName] = useState(process.env.NEXT_PUBLIC_MOSQUE_NAME ?? 'Our Mosque')
+  const [adminTenantId, setAdminTenantId] = useState('')
   const [loading, setLoading] = useState(true)
   const [seeding, setSeeding] = useState(false)
 
@@ -68,7 +69,7 @@ export default function AdminWaqfPage() {
   }, [])
 
   useEffect(() => { load() }, [load])
-  useEffect(() => { fetch('/api/admin/me').then(r => r.ok ? r.json() : null).then(d => { if (d?.mosqueName) setMosqueName(d.mosqueName) }) }, [])
+  useEffect(() => { fetch('/api/admin/me').then(r => r.ok ? r.json() : null).then(d => { if (d?.mosqueName) setMosqueName(d.mosqueName); if (d?.tenantId) setAdminTenantId(d.tenantId) }) }, [])
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault()
@@ -173,7 +174,7 @@ export default function AdminWaqfPage() {
             <button onClick={() => setShowCreate(v => !v)} className="px-4 py-2 rounded-xl bg-[#1A3D2B] text-white text-sm font-semibold hover:bg-[#143020] transition-colors">
               {showCreate ? 'Cancel' : '+ New Programme'}
             </button>
-            <a href="/waqf" target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 px-4 py-2 rounded-xl border border-gray-200 text-gray-600 text-sm font-semibold hover:border-[#1A3D2B] hover:text-[#1A3D2B] transition-colors">
+            <a href={adminTenantId ? `/waqf?mosque=${adminTenantId}` : '/waqf'} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 px-4 py-2 rounded-xl border border-gray-200 text-gray-600 text-sm font-semibold hover:border-[#1A3D2B] hover:text-[#1A3D2B] transition-colors">
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
               Public page
             </a>

@@ -57,7 +57,7 @@ export default async function DonationSuccessPage({
           <div className="bg-amber-50 border border-amber-200 rounded-2xl p-5">
             <div className="flex items-center gap-2 mb-3">
               <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
-              <span className="text-xs font-bold text-amber-700 uppercase tracking-wide">Awaiting bank verification</span>
+              <span className="text-xs font-bold text-amber-700 uppercase tracking-wide">Awaiting mosque verification</span>
             </div>
             <p className="text-xs text-amber-600 mb-2">Your order reference</p>
             <p className="font-mono text-xl font-bold text-[#1A3D2B] tracking-widest">{ref}</p>

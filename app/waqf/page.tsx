@@ -2,6 +2,7 @@ import Link from 'next/link'
 import Nav from '@/components/layout/Nav'
 import { getAllWaqfAssets, getAssetShares } from '@/lib/waqf-store'
 import type { WaqfAsset } from '@/types'
+import { getMosqueName } from '@/lib/tenant-scope'
 
 export const dynamic = 'force-dynamic'
 
@@ -16,8 +17,13 @@ const TYPE_LABELS: Record<string, { en: string; ar: string }> = {
   other:    { en: 'Other',          ar: 'أخرى' },
 }
 
-export default async function WaqfPage() {
-  const mosqueName = process.env.NEXT_PUBLIC_MOSQUE_NAME ?? 'Our Mosque'
+export default async function WaqfPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ mosque?: string }>
+}) {
+  const { mosque } = await searchParams
+  const mosqueName = await getMosqueName(mosque ?? null)
   const assets = await getAllWaqfAssets()
   const active = assets.filter(a => a.status === 'active')
 

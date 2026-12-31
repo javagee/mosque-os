@@ -2,6 +2,7 @@ import Link from 'next/link'
 import Nav from '@/components/layout/Nav'
 import { getAllEvents } from '@/lib/event-store'
 import { countConfirmedRegistrations } from '@/lib/event-store'
+import { getMosqueName } from '@/lib/tenant-scope'
 
 export const dynamic = 'force-dynamic'
 
@@ -15,8 +16,13 @@ function fmtTime(t: string) {
   return `${h % 12 || 12}:${String(m).padStart(2, '0')}${ampm}`
 }
 
-export default async function EventsPage() {
-  const mosqueName = process.env.NEXT_PUBLIC_MOSQUE_NAME ?? 'Our Mosque'
+export default async function EventsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ mosque?: string }>
+}) {
+  const { mosque } = await searchParams
+  const mosqueName = await getMosqueName(mosque ?? null)
   const today = new Date().toISOString().slice(0, 10)
   const events = await getAllEvents()
   const active = events.filter(e => e.active)

@@ -1,8 +1,16 @@
 import Link from 'next/link'
 import Nav from '@/components/layout/Nav'
+import { getMosqueName } from '@/lib/tenant-scope'
 
-export default function JemaahLandingPage() {
-  const mosqueName = process.env.NEXT_PUBLIC_MOSQUE_NAME ?? 'Our Mosque'
+export const dynamic = 'force-dynamic'
+
+export default async function JemaahLandingPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ mosque?: string }>
+}) {
+  const { mosque } = await searchParams
+  const mosqueName = await getMosqueName(mosque ?? null)
   return (
     <>
       <Nav mosqueName={mosqueName} />
