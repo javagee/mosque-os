@@ -4,7 +4,6 @@ import { notFound } from 'next/navigation'
 import { db } from '@/lib/db'
 import CampaignPurchaseForm from '@/components/coupon/CampaignPurchaseForm'
 import WeeklyProgress from './WeeklyProgress'
-import AddToBasketButton from './AddToBasketButton'
 
 export const dynamic = 'force-dynamic'
 
@@ -181,8 +180,6 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
              'Buy a fundraising coupon'}
           </h2>
           <CampaignPurchaseForm campaign={campaign} />
-          {/* SYS-005: basket support for non-recurring campaigns */}
-          <AddToBasketButton campaign={campaign} />
         </div>
 
         {/* Direct donation fallback */}
